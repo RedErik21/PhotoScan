@@ -12,9 +12,44 @@ const DEFAULTS = { faces_cluster_mode: 'exact', faces_topk: 50, apply_verify: 'f
 
 const STYLE_ID = 'fs-settings-advanced-style';
 const CSS = `
-.settings-group { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-.settings-group__title { margin: 0; color: var(--md-sys-color-on-surface); }
-.settings-actions { display: flex; justify-content: flex-end; }
+.adv-wrap { display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
+.adv-card { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.adv-card__head { display: flex; align-items: center; gap: var(--sp-3); }
+.adv-card__icon {
+  display: grid; place-items: center; width: 36px; height: 36px; flex: none;
+  border-radius: var(--shape-md);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.adv-card__icon--tonal {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.adv-card__title { margin: 0; color: var(--md-sys-color-on-surface); }
+.adv-card__body { display: flex; flex-direction: column; gap: var(--sp-3); }
+.adv-card md-outlined-select,
+.adv-card md-outlined-text-field { width: 100%; max-width: 540px; }
+.xp-details {
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--shape-md);
+  background: var(--md-sys-color-surface-container-low);
+  padding: var(--sp-3) var(--sp-4);
+}
+.xp-details > summary {
+  cursor: pointer; font-weight: 600; color: var(--md-sys-color-on-surface);
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+}
+.xp-details > summary::-webkit-details-marker { display: none; }
+.xp-details > summary::after {
+  content: 'expand_more'; font-family: 'Material Symbols Outlined'; font-size: 20px;
+  color: var(--md-sys-color-on-surface-variant); transition: transform var(--dur-short) var(--motion-standard);
+}
+.xp-details[open] > summary::after { transform: rotate(180deg); }
+.xp-details[open] > summary { margin-bottom: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+.adv-footer {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--sp-3);
+  padding-top: var(--sp-2);
+}
 `;
 function injectStyle() {
   if (document.getElementById(STYLE_ID)) return;
@@ -97,57 +132,65 @@ export async function mountSection(container) {
       },
     }, icon('restart_alt', { slot: 'icon' }), 'Ripristina predefiniti');
 
+    const card = (ic, title, body, tonal = false) => h('section', { class: 'settings-card adv-card' },
+      h('div', { class: 'adv-card__head' },
+        h('span', { class: `adv-card__icon${tonal ? ' adv-card__icon--tonal' : ''}`, 'aria-hidden': 'true' }, icon(ic)),
+        h('h3', { class: 'adv-card__title md-typescale-title-medium' }, title)),
+      h('div', { class: 'adv-card__body' }, ...body.filter(Boolean)));
+
+    expertMount?.destroy();
+    expertMount = null;
+    const expertSlot = h('div', { class: 'settings-stack' });
+    const expertDetails = h('details', { class: 'xp-details' },
+      h('summary', { class: 'md-typescale-body-large' }, 'Mostra calibrazione dei modelli e modelli personalizzati'),
+      expertSlot);
+    expertDetails.addEventListener('toggle', () => {
+      if (expertDetails.open && !expertMount) {
+        expertMount = mountExpert(expertSlot, {});
+      }
+    });
+
     container.replaceChildren(
-      callout('warning', 'warning', 'Sezione per esperti',
-        hint('Queste opzioni cambiano il comportamento dell\'app. Con i valori predefiniti il risultato resta quello standard: '
-          + 'modificale solo se sai cosa stai facendo. Ogni modifica si salva subito.')),
+      h('div', { class: 'adv-wrap' },
+        callout('warning', 'warning', 'Sezione per esperti',
+          hint('Queste opzioni cambiano il comportamento dell\'app. Con i valori predefiniti il risultato resta quello standard: '
+            + 'modificale solo se sai cosa stai facendo. Ogni modifica si salva subito.')),
 
-      h('section', { class: 'settings-group' },
-        h('h3', { class: 'settings-group__title md-typescale-title-medium' }, 'Raggruppamento volti'),
-        select('faces_cluster_mode', 'Modalità di raggruppamento', [
-          ['exact', 'Esatta — predefinita: confronta tutte le coppie di volti'],
-          ['approx', 'Approssimata — più veloce su archivi grandi, può separare volti della stessa persona'],
+        card('face_retouching_natural', 'Raggruppamento volti', [
+          select('faces_cluster_mode', 'Modalità di raggruppamento', [
+            ['exact', 'Esatta — predefinita: confronta tutte le coppie di volti'],
+            ['approx', 'Approssimata — più veloce su archivi grandi, può separare volti della stessa persona'],
+          ]),
+          isApprox ? topkField() : null,
+          hint(isApprox
+            ? 'Ogni volto viene confrontato solo con i suoi vicini più simili. Dopo il cambio, rilancia il riconoscimento volti: '
+              + 'le persone già create non vengono ricalcolate da sole.'
+            : 'La modalità esatta non perde nessun abbinamento. Usa l\'approssimata solo se il riconoscimento è troppo lento.'),
         ]),
-        isApprox ? topkField() : null,
-        hint(isApprox
-          ? 'Ogni volto viene confrontato solo con i suoi vicini più simili. Dopo il cambio, rilancia il riconoscimento volti: '
-            + 'le persone già create non vengono ricalcolate da sole.'
-          : 'La modalità esatta non perde nessun abbinamento. Usa l\'approssimata solo se il riconoscimento è troppo lento.')),
 
-      h('section', { class: 'settings-group' },
-        h('h3', { class: 'settings-group__title md-typescale-title-medium' }, 'Riapplicazione del piano'),
-        select('apply_verify', 'Verifica dei file già presenti', [
-          ['full', 'Completa — predefinita: verifica il contenuto (hash) dei file già copiati'],
-          ['fast', 'Rapida — controlla solo la dimensione: non rilegge l\'archivio, ma non rileva un file danneggiato di pari dimensione'],
+        card('verified', 'Riapplicazione del piano', [
+          select('apply_verify', 'Verifica dei file già presenti', [
+            ['full', 'Completa — predefinita: verifica il contenuto (hash) dei file già copiati'],
+            ['fast', 'Rapida — controlla solo la dimensione: non rilegge l\'archivio, ma non rileva un file danneggiato di pari dimensione'],
+          ]),
+          hint('La verifica completa rilegge tutto l\'archivio di destinazione a ogni riapplicazione. La rapida è più veloce ma '
+            + 'non garantisce che i file in destinazione siano integri.'),
         ]),
-        hint('La verifica completa rilegge tutto l\'archivio di destinazione a ogni riapplicazione. La rapida è più veloce ma '
-          + 'non garantisce che i file in destinazione siano integri.')),
 
-      h('section', { class: 'settings-group' },
-        h('h3', { class: 'settings-group__title md-typescale-title-medium' }, 'Metadati Google Takeout'),
-        hint('I file JSON accanto alle foto vengono riletti a ogni scansione: i nuovi sidecar sono trovati sempre. '
-          + 'Non ci sono opzioni da scegliere.')),
-
-      (() => {
-        expertMount?.destroy();
-        expertMount = null;
-        const expertSlot = h('div', { class: 'settings-stack' });
-        const expertDetails = h('details', { class: 'xp-details' },
-          h('summary', { class: 'md-typescale-body-large' }, 'Mostra calibrazione dei modelli e modelli personalizzati'),
-          expertSlot);
-        expertDetails.addEventListener('toggle', () => {
-          if (expertDetails.open && !expertMount) {
-            expertMount = mountExpert(expertSlot, {});
-          }
-        });
-        return h('section', { class: 'settings-group' },
-          h('h3', { class: 'settings-group__title md-typescale-title-medium' }, 'Calibrazione e modelli personalizzati'),
+        card('tune', 'Calibrazione e modelli personalizzati', [
           hint('Soglie e temperatura di ogni modello AI, preset dei modelli testati, calibrazione automatica sul tuo archivio '
             + 'e possibilità di usare un tuo modello di embedding.'),
-          expertDetails);
-      })(),
+          expertDetails,
+        ]),
 
-      h('div', { class: 'settings-actions' }, reset),
+        card('description', 'Metadati Google Takeout', [
+          hint('I file JSON accanto alle foto vengono riletti a ogni scansione: i nuovi sidecar sono trovati sempre. '
+            + 'Non ci sono opzioni da scegliere.'),
+        ], true),
+
+        h('div', { class: 'adv-footer' },
+          hint('Puoi tornare in qualsiasi momento ai valori sicuri predefiniti.'),
+          reset)),
     );
   }
 

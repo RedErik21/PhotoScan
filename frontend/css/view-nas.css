@@ -107,7 +107,7 @@
 .nas-path-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--sp-2);
 }
 
@@ -118,7 +118,6 @@
 
 .nas-path-row md-outlined-button,
 .nas-path-row md-filled-tonal-button {
-  margin-top: 6px;
   flex: none;
 }
 
@@ -173,11 +172,17 @@
 .nas-kpi {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--shape-md);
   background: var(--md-sys-color-surface-container-low);
   border: 1px solid var(--md-sys-color-outline-variant);
+  transition: border-color var(--dur-short) var(--motion-standard), background-color var(--dur-short) var(--motion-standard);
+}
+
+.nas-kpi:hover {
+  border-color: var(--md-sys-color-outline);
+  background: var(--md-sys-color-surface-container);
 }
 
 .nas-kpi__value {
@@ -200,7 +205,11 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-5);
-  align-items: start;
+  align-items: stretch;
+}
+
+.nas-columns > .nas-card {
+  height: 100%;
 }
 
 @media (max-width: 899px) {
@@ -283,7 +292,7 @@
 /* Contatori del piano di invio */
 .nas-plan-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
   gap: var(--sp-2);
 }
 
@@ -291,9 +300,10 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--sp-2) var(--sp-3);
-  border-radius: var(--shape-sm);
+  padding: var(--sp-3);
+  border-radius: var(--shape-md);
   background: var(--md-sys-color-surface-container-low);
+  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .nas-plan-stat__num {

@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.18
+
+Installer multilingua e rifinitura grafica di Avanzate e NAS.
+
+- `PhotoScan-Setup.exe` ora supporta le stesse **10 lingue** dell'app (`it`, `en`, `es`, `fr`, `de`, `pt`, `zh`, `ja`, `hi`, `ar` con RTL), con rilevamento automatico della lingua del sistema e selettore nella barra in alto.
+- **Impostazioni > Avanzate**: ridisegnata con schede Material 3 (`.settings-card`), icone dedicate, sezione collassabile rifinita per calibrazione/modelli personalizzati e barra inferiore per il ripristino predefiniti.
+- **NAS**: colonne *Invia* e *Ricevi* allineate in altezza su desktop, barra percorso centrata, card KPI con hover e griglia contatori adattiva su schermi stretti.
+
 ## 0.1.17
 
 Download modelli AI più affidabile e visibile.
