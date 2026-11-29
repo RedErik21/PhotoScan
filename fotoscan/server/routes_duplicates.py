@@ -105,8 +105,15 @@ def _validity(raw: Roles, keeps, folders: dict[int, str]) -> dict[str, bool]:
 
 def _load(conn: sqlite3.Connection) -> tuple[Roles, Roles, dict[int, set[int]]]:
     """(ruoli nel piano, ruoli effettivi dopo gli scambi, gruppi effettivi)."""
-    raw: Roles = {r["file_id"]: (int(r["is_dup"]), r["dup_of"])
-                  for r in conn.execute("SELECT file_id, COALESCE(is_dup,0) AS is_dup, dup_of FROM plan")}
+    rows = conn.execute(
+        "SELECT p.file_id, COALESCE(p.is_dup,0) AS is_dup, p.dup_of "
+        "FROM plan p JOIN files f ON f.id = p.file_id"
+    ).fetchall()
+    existing = {int(r["file_id"]) for r in rows}
+    raw: Roles = {
+        int(r["file_id"]): (int(r["is_dup"]), r["dup_of"] if r["dup_of"] in existing else None)
+        for r in rows
+    }
     eff = dict(raw)
     keeps = conn.execute("SELECT file_id, is_dup, dup_of, cluster, expect_folder FROM dup_keep").fetchall()
     if keeps:
@@ -114,7 +121,8 @@ def _load(conn: sqlite3.Connection) -> tuple[Roles, Roles, dict[int, set[int]]]:
         valid = _validity(raw, keeps, folders)
         for k in keeps:
             if valid[k["cluster"]] and k["file_id"] in raw:
-                eff[k["file_id"]] = (int(k["is_dup"]), k["dup_of"])
+                dup_of = k["dup_of"] if k["dup_of"] in existing else None
+                eff[k["file_id"]] = (int(k["is_dup"]) if dup_of is not None or int(k["is_dup"]) == 0 else 0, dup_of)
     return raw, eff, _clusters(eff)
 
 
@@ -197,13 +205,19 @@ def _member_similarity(root: int, m: dict, vecs: dict) -> float | None:
     return None
 
 
-def _group_view(root: int, mem: set[int], eff: Roles, files: dict, vecs: dict) -> dict:
+def _group_view(root: int, mem: set[int], eff: Roles, files: dict, vecs: dict) -> dict | None:
+    if root not in files:
+        return None
     master = dict(files[root], is_dup=0, dup_of=None)
     members = []
     for x in sorted(mem - {root}):
+        if x not in files:
+            continue
         d = dict(files[x], is_dup=eff[x][0], dup_of=root)
         d["similarity"] = _member_similarity(root, d, vecs)  # per ogni foto, non il minimo del gruppo
         members.append(d)
+    if not members:
+        return None
     # similarita' del gruppo = minimo tra i quasi-uguali (is_dup=2)
     sims = [m["similarity"] for m in members if m["is_dup"] == 2 and m["similarity"] is not None]
     if any(m["is_dup"] == 1 for m in members):
@@ -236,7 +250,7 @@ def list_duplicates(
     ids = set().union(*(clusters[r] for r in page)) if page else set()
     files = _files_by_id(conn, ids)
     vecs = _vectors(conn, ids)
-    groups = [_group_view(r, clusters[r], eff, files, vecs) for r in page]
+    groups = [g for r in page if (g := _group_view(r, clusters[r], eff, files, vecs)) is not None]
     return {"total": len(roots), "groups": groups}
 
 

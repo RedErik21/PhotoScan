@@ -12,7 +12,6 @@ import { skeletonList } from '../ui/skeleton.js';
 import { showSnackbar } from '../ui/snackbar.js';
 import { formatBytes, formatNumber } from '../ui/format.js';
 import { mountHardware } from './settings-hardware.js';
-import { mountExpert } from './settings-expert.js';
 
 // Campi del server gestiti da questa sezione (solo impostazioni generiche dell'app).
 const KEYS = ['source_dir', 'model_name', 'device', 'batch_size', 'workers', 'enable_faces'];
@@ -677,38 +676,15 @@ export function mountSection(container, { settings = {}, draft = null, onDirty =
     facesSlot,
   ]);
 
-  // Per esperti: calibrazione dei modelli e modelli personalizzati (settings-expert.js), chiusa di default
-  const expertSlot = h('div', { class: 'settings-stack' });
-  let expertMount = null;
-  const expertDetails = h('details', { class: 'xp-details' },
-    h('summary', { class: 'md-typescale-body-large' }, 'Mostra calibrazione dei modelli e modelli personalizzati'),
-    expertSlot);
-  expertDetails.addEventListener('toggle', () => {
-    if (expertDetails.open && !expertMount) {
-      expertMount = mountExpert(expertSlot, {
-        onModelsChanged: () => api.get('/status').then((s) => {
-          statusCache = { at: Date.now(), value: s };
-          if (!disposed) renderStatus(s);
-        }).catch(() => {}),
-      });
-    }
-  });
-  const expert = group('Per esperti', [
-    h('p', { class: 'settings-hint md-typescale-body-medium' },
-      'Soglie e temperatura di ogni modello AI, preset dei modelli testati, calibrazione automatica sul tuo archivio '
-      + 'e possibilità di usare un tuo modello di embedding.'),
-    expertDetails,
-  ]);
-
   // Informazioni
   const info = group('Informazioni', [infoSlot]);
 
-  container.replaceChildren(folders, appearance, hardware, calc, faces, expert, info);
+  container.replaceChildren(folders, appearance, hardware, calc, faces, info);
   if (values.source_dir.trim()) checkFolder('source_dir');
   refresh();
 
   return {
-    destroy() { disposed = true; unsubTheme(); hwMount.destroy(); expertMount?.destroy(); },
+    destroy() { disposed = true; unsubTheme(); hwMount.destroy(); },
     /** Errori di validazione del server per i campi di questa sezione. */
     setServerErrors(fields) {
       for (const k of KEYS) delete serverErr[k];

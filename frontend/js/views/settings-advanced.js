@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { skeletonList } from '../ui/skeleton.js';
 import { showSnackbar } from '../ui/snackbar.js';
 import { confirmDialog } from '../ui/dialog.js';
+import { mountExpert } from './settings-expert.js';
 
 const DEFAULTS = { faces_cluster_mode: 'exact', faces_topk: 50, apply_verify: 'full' };
 
@@ -33,6 +34,7 @@ const errText = (e) => String(e?.message || e || '').replace(/^\w+Error: /, '');
 export async function mountSection(container) {
   injectStyle();
   let disposed = false;
+  let expertMount = null;
   container.replaceChildren(skeletonList(3));
   let current = null;
 
@@ -126,10 +128,29 @@ export async function mountSection(container) {
         hint('I file JSON accanto alle foto vengono riletti a ogni scansione: i nuovi sidecar sono trovati sempre. '
           + 'Non ci sono opzioni da scegliere.')),
 
+      (() => {
+        expertMount?.destroy();
+        expertMount = null;
+        const expertSlot = h('div', { class: 'settings-stack' });
+        const expertDetails = h('details', { class: 'xp-details' },
+          h('summary', { class: 'md-typescale-body-large' }, 'Mostra calibrazione dei modelli e modelli personalizzati'),
+          expertSlot);
+        expertDetails.addEventListener('toggle', () => {
+          if (expertDetails.open && !expertMount) {
+            expertMount = mountExpert(expertSlot, {});
+          }
+        });
+        return h('section', { class: 'settings-group' },
+          h('h3', { class: 'settings-group__title md-typescale-title-medium' }, 'Calibrazione e modelli personalizzati'),
+          hint('Soglie e temperatura di ogni modello AI, preset dei modelli testati, calibrazione automatica sul tuo archivio '
+            + 'e possibilità di usare un tuo modello di embedding.'),
+          expertDetails);
+      })(),
+
       h('div', { class: 'settings-actions' }, reset),
     );
   }
 
   load();
-  return { destroy() { disposed = true; } };
+  return { destroy() { disposed = true; expertMount?.destroy(); } };
 }

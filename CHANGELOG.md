@@ -4,6 +4,13 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.15
+
+Correzioni e riorganizzazione Impostazioni.
+
+- Duplicati: risolto un errore `500 KeyError` su `GET /api/duplicates` quando `plan` conteneva riferimenti a file appena rimossi dal catalogo.
+- Impostazioni: spostata la sezione «Per esperti» (calibrazione modelli e modelli personalizzati) da Generali ad Avanzate.
+
 ## 0.1.14
 
 Duplicati: avanzamento live, Annulla, Ripristina dal Cestino e UI più chiara.
