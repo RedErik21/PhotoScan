@@ -3,7 +3,7 @@
 import { api, onEvent } from '../api.js';
 import { store } from '../store.js';
 import { h, icon } from '../ui/el.js';
-import { formatEtaEnd, formatNumber } from '../ui/format.js';
+import { formatBytes, formatEtaEnd, formatNumber } from '../ui/format.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { showSnackbar } from '../ui/snackbar.js';
 import { emptyState, errorState } from '../ui/empty-state.js';
@@ -40,6 +40,7 @@ function phaseIndex(stage, withFaces) {
   switch (stage) {
     case 'scansione': return 0;
     case 'metadati': return 1;
+    case 'download_modello': return 2;
     case 'embedding': return 2;
     case 'volti': return withFaces ? 3 : 2;
     case 'completato': return withFaces ? 4 : 3;
@@ -258,7 +259,10 @@ export async function mount(root, { navigate, signal }) {
       || (!!s.exit_code && (s.log_tail || []).some((l) => /non risponde/i.test(l)));
 
     // Titolo e messaggio
-    if (running) {
+    if (running && stage === 'download_modello') {
+      R.title.textContent = 'Download del modello AI in corso';
+      R.sub.textContent = 'Al primo avvio PhotoScan scarica i pesi del modello (una sola volta). Non serve essere amministratore.';
+    } else if (running) {
       R.title.textContent = 'Analisi in corso';
       R.sub.textContent = 'Stiamo leggendo e analizzando le tue foto. Puoi usare l’app nel frattempo.';
     } else if (completed) {
@@ -298,19 +302,20 @@ export async function mount(root, { navigate, signal }) {
     });
 
     // Avanzamento
-    const label = cur >= 0 ? phases[cur] : '';
+    const label = stage === 'download_modello' ? 'Download modello AI' : (cur >= 0 ? phases[cur] : '');
     R.phase.textContent = running ? `Fase: ${label}`
       : completed ? 'Tutto pronto'
         : paused ? `Interrotta nella fase: ${label}`
           : 'Nessuna analisi in corso';
-    R.percent.textContent = completed ? '100%' : pct !== null ? `${Math.floor(pct)}%` : '';
-    R.bar.indeterminate = running && pct === null;
-    R.bar.value = completed ? 1 : pct !== null ? pct / 100 : 0;
+    R.percent.textContent = completed ? '100%' : (stage !== 'download_modello' && pct !== null) ? `${Math.floor(pct)}%` : '';
+    R.bar.indeterminate = running && (stage === 'download_modello' || pct === null);
+    R.bar.value = completed ? 1 : (stage !== 'download_modello' && pct !== null) ? pct / 100 : 0;
     const total = s.total || 0, done = s.done || 0;
     // Nella fase 'completato' done/total sono 1/1 (segnaposto): mostriamo il totale reale dei file pronti
     R.count.textContent = stage === 'completato' ? `${formatNumber(stats.indicizzati ?? 0)} file pronti`
-      : total ? `${formatNumber(done)} di ${formatNumber(total)} file`
-        : running ? 'Ricerca dei file in corso…' : '';
+      : stage === 'download_modello' ? (done > 0 ? `${formatBytes(done)} scaricati…` : 'Connessione a Hugging Face…')
+        : total ? `${formatNumber(done)} di ${formatNumber(total)} file`
+          : running ? 'Ricerca dei file in corso…' : '';
 
     // Velocita' / stima / trascorso
     R.speed.textContent = running && s.rate_per_sec != null

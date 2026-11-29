@@ -50,8 +50,28 @@ def _is_device_error(e: BaseException) -> bool:
         "cuda", "no kernel image", "cudnn", "cublas", "hip", "mps", "device-side assert", "accelerator"))
 
 
+def _hf_model_bytes(model_name: str) -> int:
+    """Byte attualmente scaricati (inclusi `.incomplete`) nella cache Hugging Face per `model_name`."""
+    home = os.environ.get("HF_HUB_CACHE") or os.path.join(
+        os.environ.get("HF_HOME") or os.path.join(os.path.expanduser("~"), ".cache", "huggingface"), "hub")
+    blobs = Path(home) / ("models--" + model_name.replace("/", "--")) / "blobs"
+    total = 0
+    try:
+        for p in blobs.iterdir():
+            try:
+                if p.is_file():
+                    total += p.stat().st_size
+            except OSError:
+                continue
+    except OSError:
+        return 0
+    return total
+
+
 class Embedder:
-    def __init__(self, cfg: Config, device: str | None = None):
+    def __init__(self, cfg: Config, device: str | None = None,
+                 progress: Callable[[str, int, int], None] | None = None):
+        os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
         import torch
         from transformers import AutoModel, AutoProcessor, AutoTokenizer
 
@@ -65,8 +85,24 @@ class Embedder:
         hf_logging.set_verbosity_error()  # niente warning di config/deprecazione ad ogni caricamento
         hf_logging.disable_progress_bar()
         log.info("carico %s su %s", cfg.model_name, self.device)
-        # solo dalla cache locale; la rete (solo Hugging Face) si apre unicamente se il modello manca
-        model = netguard.load_pretrained(AutoModel.from_pretrained, cfg.model_name, dtype=dtype)
+        stop_watch = threading.Event()
+        watcher = None
+        if progress is not None and not netguard.model_in_cache(cfg.model_name):
+            progress("download_modello", _hf_model_bytes(cfg.model_name), 0)
+
+            def _watch() -> None:
+                while not stop_watch.wait(1.0):
+                    progress("download_modello", _hf_model_bytes(cfg.model_name), 0)
+
+            watcher = threading.Thread(target=_watch, daemon=True, name="hf-download-progress")
+            watcher.start()
+        try:
+            # solo dalla cache locale; la rete (solo Hugging Face) si apre unicamente se il modello manca
+            model = netguard.load_pretrained(AutoModel.from_pretrained, cfg.model_name, dtype=dtype)
+        finally:
+            stop_watch.set()
+            if watcher is not None:
+                watcher.join(timeout=2.0)
         try:
             model = model.to(self.device)
         except Exception as e:  # noqa: BLE001 - GPU assente/rotta, driver o architettura non supportati
@@ -279,7 +315,7 @@ def embed_pending(conn: sqlite3.Connection, cfg: Config, embedder: Embedder | No
         progress("embedding", 0, total)
     if not rows:
         return 0
-    emb = embedder or Embedder(cfg)
+    emb = embedder or Embedder(cfg, progress=progress)
     set_meta(conn, "logit_scale", str(emb.logit_scale))
     set_meta(conn, "logit_bias", str(emb.logit_bias))
     set_meta(conn, "model", cfg.model_name)

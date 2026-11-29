@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.17
+
+Download modelli AI più affidabile e visibile.
+
+- Disattivato `hf_xet` (`HF_HUB_DISABLE_XET=1`) in favore del download HTTPS standard di Hugging Face, risolvendo gli stalli allo `0%` su Windows / reti con firewall.
+- Avanzamento live durante il primo download del modello AI: l'interfaccia mostra ora la fase dedicata *«Download del modello AI in corso»* con barra animata e **MB scaricati in tempo reale**.
+- Soppresso il falso avviso sui symlink / privilegi di amministratore di `huggingface_hub` su Windows (`HF_HUB_DISABLE_SYMLINKS_WARNING=1`).
+
 ## 0.1.16
 
 Traduzione completa dell'interfaccia (10 lingue).

@@ -336,6 +336,8 @@ def install() -> None:
     # Niente telemetria e niente statistiche d'uso dalle librerie (ereditato anche dai sottoprocessi).
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+    os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+    os.environ["HF_HUB_DISABLE_XET"] = "1"  # evita stalli di hf_xet su Windows/reti aziendali e mostra avanzamento reale
     os.environ["DO_NOT_TRACK"] = "1"
     os.environ["DISABLE_TELEMETRY"] = "1"
     _wrap_getaddrinfo()
@@ -386,6 +388,7 @@ def download_window(reason: str):
 def load_pretrained(fn: Callable[..., Any], name: str, **kw: Any) -> Any:
     """`fn(name)` di transformers leggendo SOLO la cache locale; se il modello manca, lo scarica
     (unico caso in cui la rete viene aperta, e solo verso Hugging Face)."""
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     force = False
     try:
         return fn(name, local_files_only=True, **kw)
