@@ -7,8 +7,6 @@ import { startRouter } from './router.js';
 import { mountTitlebar } from './ui/titlebar.js';
 import { errorState } from './ui/empty-state.js';
 
-initLang();
-installDomTranslator();
 initTheme();
 mountTitlebar();
 const app = document.getElementById('app');
@@ -53,6 +51,8 @@ async function fetchStatusWithRetry() {
 }
 
 async function boot() {
+  await initLang();
+  installDomTranslator();
   setSplashStatus('Caricamento dell’interfaccia…');
   let outlet;
   try {

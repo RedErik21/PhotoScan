@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.16
+
+Traduzione completa dell'interfaccia (10 lingue).
+
+- Tradotte tutte le **~1.750 stringhe** dell'intera applicazione in 9 lingue straniere (`en`, `es`, `fr`, `de`, `pt`, `zh`, `ja`, `hi`, `ar` con RTL), oltre all'italiano predefinito.
+- Dizionari separati per lingua (`frontend/js/locales/<lingua>.json`) caricati su richiesta solo per la lingua attiva.
+- Motore multilingua potenziato: traduzione automatica di etichette con contatori o dimensioni tra parentesi (es. `Identici (120)`, `Cestina solo le copie (90 GB)`), contatori plurali (`12 foto`, `24 gruppi`, `48.682 file`), righe di stato con `·` e testi `supporting-text` dei campi Material Web.
+
 ## 0.1.15
 
 Correzioni e riorganizzazione Impostazioni.
