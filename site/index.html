@@ -9,6 +9,14 @@
   <title>PhotoScan — Organizza il tuo archivio di foto, 100% in locale</title>
   <meta name="description"
     content="PhotoScan indicizza l'archivio di foto e video sul tuo PC, riconosce il contenuto con l'intelligenza artificiale e propone un'organizzazione per anno, mese ed evento. Nessun dato lascia il tuo computer.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PhotoScan — Organizza il tuo archivio di foto, 100% in locale">
+  <meta property="og:description"
+    content="Analizza foto e video sul tuo PC con l'IA locale, trova duplicati, cerca a parole e organizza per anno, mese ed evento. Zero cloud.">
+  <meta property="og:image" content="https://rederik21.github.io/PhotoScan/img/01-home.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" hreflang="it" href="https://rederik21.github.io/PhotoScan/">
+  <link rel="alternate" hreflang="en" href="https://rederik21.github.io/PhotoScan/en/">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="alternate icon" type="image/x-icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -82,6 +90,11 @@
     <header class="hero">
       <div class="wrap">
         <div class="hero__head">
+          <p class="hero__eyebrow">
+            <span class="hero__eyebrow-dot" aria-hidden="true"></span>
+            <span>100% locale · Zero cloud</span>
+            <span class="hero__eyebrow-ver" data-latest-version>v0.1.12</span>
+          </p>
           <h1>Metti ordine in anni di foto, sul tuo PC.</h1>
           <p class="hero__lead">
             PhotoScan analizza foto e video in locale con l'IA, trova duplicati e scatti simili,
@@ -195,6 +208,10 @@
           <div class="highlight">
             <h3>Persone (solo se vuoi)</h3>
             <p>Può raggruppare i volti ricorrenti in locale per dargli un nome. È disattivato di default e parte solo se lo attivi dalle Impostazioni.</p>
+          </div>
+          <div class="highlight">
+            <h3>Backup verificato su NAS</h3>
+            <p>Invia e ricevi il tuo archivio su disco di rete con controllo di integrità e pulizia sicura nel Cestino solo dopo tua conferma.</p>
           </div>
         </div>
       </div>
@@ -318,8 +335,14 @@
             </p>
           </div>
           <div class="download__cta">
-            <a class="btn btn--primary btn--lg" href="https://github.com/RedErik21/PhotoScan/releases/download/v0.1.5/PhotoScan-0.1.5-x86_64.AppImage">
-              Scarica PhotoScan-0.1.5-x86_64.AppImage
+            <a class="btn btn--primary btn--lg" data-appimage-link
+              href="https://github.com/RedErik21/PhotoScan/releases/download/v0.1.12/PhotoScan-0.1.12-x86_64.AppImage">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span data-appimage-label>Scarica PhotoScan-0.1.12-x86_64.AppImage</span>
             </a>
             <span class="download__note">
               Nessun cloud, originali in sola lettura ·
@@ -363,7 +386,7 @@
             </details>
             <details>
               <summary>Può cancellare le mie foto?</summary>
-              <p>No. La cartella originale è in sola lettura e i duplicati vengono separati, non eliminati. Se scegli di liberare spazio, i file selezionati vanno nel Cestino di Windows dopo conferma esplicita.</p>
+              <p>No. La cartella originale è in sola lettura e i duplicati vengono separati, non eliminati. Se scegli di liberare spazio, i file selezionati vanno nel Cestino del sistema dopo conferma esplicita.</p>
             </details>
             <details>
               <summary>Quanto spazio occupa e quanto è veloce?</summary>
@@ -375,7 +398,7 @@
             </details>
             <details>
               <summary>Come si aggiorna PhotoScan?</summary>
-              <p>Le nuove versioni compaiono nelle Release di GitHub e in Impostazioni &gt; Aggiornamenti. L'aggiornamento si installa alla riapertura con copia di riserva automatica.</p>
+              <p>Le nuove versioni compaiono nelle Release di GitHub e in Impostazioni &gt; Aggiornamenti. Su Windows gli aggiornamenti dell'app sono leggeri (il runtime IA resta separato) e si installano alla riapertura con copia di riserva automatica.</p>
             </details>
           </div>
         </div>
