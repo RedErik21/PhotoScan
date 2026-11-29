@@ -32,8 +32,8 @@ _cache: dict | None = None
 # ------------------------------------------------------------------ rilevamento
 def _run(cmd: list[str], timeout: float = 10) -> str:
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                              creationflags=NO_WINDOW).stdout
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=timeout, creationflags=NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 

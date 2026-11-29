@@ -379,7 +379,8 @@ def probe_video(path: str, ffprobe: str | None) -> Meta:
     if not ffprobe:
         return meta
     r = subprocess.run([ffprobe, "-v", "error", "-print_format", "json", "-show_format", "-show_streams", _fs(path)],
-                       capture_output=True, text=True, timeout=60, creationflags=_NO_WINDOW)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=60, creationflags=_NO_WINDOW)
     data = json.loads(r.stdout or "{}")
     fmt = data.get("format", {})
     try:

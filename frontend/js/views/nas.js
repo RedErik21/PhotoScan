@@ -335,8 +335,16 @@ function sectionSend() {
       radio.setAttribute('aria-label', o.label);
       const pick = async () => {
         if (S.layout === o.id) return;
+        const prev = S.layout;
         S.layout = o.id;
-        api.put('/nas/settings', { nas_layout: o.id }).catch(() => {});
+        try {
+          await api.put('/nas/settings', { nas_layout: o.id });
+        } catch (e) {
+          S.layout = prev;
+          render();
+          showSnackbar(e?.message || 'Impossibile salvare la disposizione sul NAS.', { error: true });
+          return;
+        }
         await loadPlan();
         render();
       };

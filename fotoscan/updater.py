@@ -593,7 +593,7 @@ def backup_catalog(cache_dir, db_path: str | Path, from_version: str) -> Path | 
     dst.unlink(missing_ok=True)
     conn = sqlite3.connect(str(src), timeout=30)
     try:
-        out = sqlite3.connect(str(dst))
+        out = sqlite3.connect(str(dst), timeout=30)
         try:
             conn.backup(out)
         finally:
@@ -1154,8 +1154,8 @@ def install_requirements(root: Path, python: str, timeout: int = 1800) -> tuple[
     non passa dal blocco di rete di PhotoScan e scarica da PyPI."""
     try:
         proc = subprocess.run([python, "-m", "pip", "install", "--disable-pip-version-check", "-r", "requirements.txt"],
-                              cwd=str(root), capture_output=True, text=True, timeout=timeout,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                              cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=timeout, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         out = (proc.stdout or "") + (proc.stderr or "")
         return proc.returncode == 0, out[-4000:]
     except (OSError, subprocess.TimeoutExpired) as e:

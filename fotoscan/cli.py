@@ -41,11 +41,17 @@ def cmd_index(args, cfg):
     ffmpeg, ffprobe = cfg.find_ffmpeg()
     if args.workers:
         cfg.workers = args.workers
-    print(f"ffmpeg: {ffmpeg or 'NON TROVATO (i video verranno saltati)'}  device: {cfg.resolve_device()}  "
-          f"thread: {cfg.workers}")
     def fail(code: str, message: str):
         dbm.set_meta(conn, "last_index_error", code)
         sys.exit(f"Errore: {message}")
+
+    try:
+        device = cfg.resolve_device()
+    except Exception as e:  # noqa: BLE001 - torch non caricabile (DLL mancanti, runtime corrotto, ...)
+        logging.getLogger("fotoscan").exception("impossibile inizializzare il dispositivo")
+        fail("index_failed", f"{type(e).__name__}: {e}")
+    print(f"ffmpeg: {ffmpeg or 'NON TROVATO (i video verranno saltati)'}  device: {device}  "
+          f"thread: {cfg.workers}")
 
     def source_error(e: FileNotFoundError):
         # "non risponde" nel messaggio: la UI lo riconosce anche dal log (disco di rete / disco scollegato)
@@ -58,17 +64,14 @@ def cmd_index(args, cfg):
                                f"{cfg.model_name}. Azzera gli embedding dalle Impostazioni oppure rimetti {other}.")
     try:
         n = scan_into_db(conn, cfg, limit=args.limit, subdir=args.subdir, progress=prog)
-    except FileNotFoundError as e:
-        source_error(e)
-    print(f"file nuovi o modificati da elaborare: {n}")
-    try:
+        print(f"file nuovi o modificati da elaborare: {n}")
         refresh_video_metadata(conn, cfg, progress=prog)  # una tantum: data/durata dei video gia' indicizzati
         process_metadata(conn, cfg, progress=prog)
         embed_pending(conn, cfg, progress=prog)
     except KeyboardInterrupt:
         # ogni blocco e' una transazione: il catalogo resta consistente, basta rilanciare index
         sys.exit("\ninterrotto: catalogo consistente, rilancia 'index' per riprendere")
-    except SourceUnavailable as e:
+    except (FileNotFoundError, SourceUnavailable) as e:
         source_error(e)
     except ModelMismatch as e:
         fail("model_mismatch", e)

@@ -181,10 +181,10 @@ class Config:
         # memoizzato per processo: import torch e controllo CUDA costano, e il risultato non cambia
         if "auto" in _DEVICE_CACHE:
             return _DEVICE_CACHE["auto"]
+        import torch
+
         dev = "cpu"
         try:
-            import torch
-
             if torch.cuda.is_available():
                 dev = "cuda"
             elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():

@@ -132,6 +132,47 @@ def test_detect_describes_this_machine_without_loading_torch():
     assert ("torch" in sys.modules) == before        # nessun import di torch: non si apre CUDA mentre si analizza
 
 
+def test_resolve_device_propagates_torch_import_error():
+    import builtins
+    from unittest import mock
+    import fotoscan.config as cfg_mod
+
+    orig_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):
+        if name == "torch":
+            raise OSError("missing dll")
+        return orig_import(name, *args, **kwargs)
+
+    cfg_mod._DEVICE_CACHE.clear()
+    try:
+        with mock.patch.object(builtins, "__import__", side_effect=fake_import):
+            try:
+                cfg_mod.Config(device="auto").resolve_device()
+                raise AssertionError("doveva propagare OSError")
+            except OSError as e:
+                assert "missing dll" in str(e)
+    finally:
+        cfg_mod._DEVICE_CACHE.clear()
+
+
+def test_resolve_device_falls_back_to_cpu_on_probe_error():
+    import types
+    from unittest import mock
+    import fotoscan.config as cfg_mod
+
+    fake_torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(is_available=lambda: (_ for _ in ()).throw(RuntimeError("cuda broken"))),
+        backends=types.SimpleNamespace(mps=None),
+    )
+    cfg_mod._DEVICE_CACHE.clear()
+    try:
+        with mock.patch.dict(sys.modules, {"torch": fake_torch}):
+            assert cfg_mod.Config(device="auto").resolve_device() == "cpu"
+    finally:
+        cfg_mod._DEVICE_CACHE.clear()
+
+
 if __name__ == "__main__":
     fails = 0
     for name, fn in sorted(globals().items()):

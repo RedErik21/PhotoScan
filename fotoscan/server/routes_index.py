@@ -88,11 +88,12 @@ def _pid_alive(pid: int) -> bool:
         return alive
     try:
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True,
-                             text=True, creationflags=NO_WINDOW, timeout=10).stdout
+                             text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return False
-    # riga CSV: "python.exe","1234",...  -> evita di confondere un pid riciclato
-    return f'"{pid}"' in out and "python" in out.lower()
+    # riga CSV: "python.exe","1234",... o "PhotoScan.exe","1234",... -> evita di confondere un pid riciclato
+    low = out.lower()
+    return f'"{pid}"' in out and ("python" in low or "photoscan" in low)
 
 
 def _pid_alive_win(pid: int) -> bool | None:

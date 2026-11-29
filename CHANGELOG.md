@@ -4,6 +4,16 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.12
+
+Correzioni e diagnostica.
+
+- Indicizzazione: se il caricamento iniziale di PyTorch fallisce (DLL mancanti, file di paging insufficiente o antivirus), l'app non maschera più il problema con il secondo errore `torch can only be initialized once per process` e registra subito il motivo reale.
+- Indicizzazione: anche gli errori durante la scansione iniziale dei file vengono registrati e mostrati all'utente.
+- Metadati video (`ffprobe`), rilevamento hardware e controllo processi (`tasklist`): forzata la decodifica UTF-8 su Windows per evitare errori con percorsi o tag non-ASCII; riconosciuto `PhotoScan.exe` nel fallback del monitoraggio processi.
+- Aggiornamenti: aggiunto `timeout` alla connessione SQLite usata per il backup del catalogo.
+- NAS: il cambio della disposizione delle cartelle mostra un avviso e ripristina la scelta se il salvataggio fallisce.
+
 ## 0.1.11
 
 Avvio, aggiornamenti e pacchetti.
