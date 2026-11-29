@@ -133,6 +133,52 @@
     }
   }
 
+  // Latest GitHub release: updates version badge and Linux AppImage download link
+  (() => {
+    const CACHE_KEY = 'photoscan.site.latestRelease';
+    const verEls = [...document.querySelectorAll('[data-latest-version]')];
+    const appLink = document.querySelector('[data-appimage-link]');
+    if (!verEls.length && !appLink) return;
+
+    const applyRelease = (rel) => {
+      if (!rel || !rel.tag) return;
+      verEls.forEach((el) => { el.textContent = rel.tag; });
+      if (appLink && rel.appimageUrl && rel.appimageName) {
+        appLink.href = rel.appimageUrl;
+        const label = appLink.querySelector('[data-appimage-label]');
+        if (label) {
+          label.textContent = isIt ? `Scarica ${rel.appimageName}` : `Download ${rel.appimageName}`;
+        }
+      }
+    };
+
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
+      if (cached && Date.now() - cached.at < 15 * 60 * 1000) {
+        applyRelease(cached);
+        return;
+      }
+    } catch { /* ignore */ }
+
+    fetch('https://api.github.com/repos/RedErik21/PhotoScan/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !data.tag_name) return;
+        const asset = (data.assets || []).find((a) => /\.AppImage$/i.test(a.name || ''));
+        const rel = {
+          at: Date.now(),
+          tag: data.tag_name,
+          appimageUrl: asset?.browser_download_url || '',
+          appimageName: asset?.name || '',
+        };
+        try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(rel)); } catch { /* ignore */ }
+        applyRelease(rel);
+      })
+      .catch(() => { /* keep static fallback */ });
+  })();
+
   // Interactive screenshot showcase + lightbox
   const shots = [...document.querySelectorAll('.stage__data span')].map((el) => ({
     src: el.dataset.src,

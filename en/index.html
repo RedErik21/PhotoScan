@@ -9,6 +9,14 @@
   <title>PhotoScan — Organize your photo archive, 100% locally</title>
   <meta name="description"
     content="PhotoScan indexes the photo and video archive on your PC, recognizes what is in each picture with AI and suggests an organization by year, month and event. No data leaves your computer.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PhotoScan — Organize your photo archive, 100% locally">
+  <meta property="og:description"
+    content="Analyze photos and videos locally with AI, find duplicates, search by words and organize by year, month and event. Zero cloud.">
+  <meta property="og:image" content="https://rederik21.github.io/PhotoScan/img/01-home.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" hreflang="it" href="https://rederik21.github.io/PhotoScan/">
+  <link rel="alternate" hreflang="en" href="https://rederik21.github.io/PhotoScan/en/">
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="alternate icon" type="image/x-icon" href="../favicon.ico">
   <link rel="apple-touch-icon" href="../icon-192.png">
@@ -82,6 +90,11 @@
     <header class="hero">
       <div class="wrap">
         <div class="hero__head">
+          <p class="hero__eyebrow">
+            <span class="hero__eyebrow-dot" aria-hidden="true"></span>
+            <span>100% local · Zero cloud</span>
+            <span class="hero__eyebrow-ver" data-latest-version>v0.1.12</span>
+          </p>
           <h1>Bring order to years of photos, right on your PC.</h1>
           <p class="hero__lead">
             PhotoScan analyzes your photos and videos locally with AI, finds duplicates and similar shots,
@@ -195,6 +208,10 @@
           <div class="highlight">
             <h3>People (optional)</h3>
             <p>Groups recurring faces locally so you can name them. Disabled by default and only runs if you enable it in Settings.</p>
+          </div>
+          <div class="highlight">
+            <h3>Verified NAS backup</h3>
+            <p>Send and restore your archive on a network drive with hash verification and safe Trash cleanup only after confirmation.</p>
           </div>
         </div>
       </div>
@@ -318,8 +335,14 @@
             </p>
           </div>
           <div class="download__cta">
-            <a class="btn btn--primary btn--lg" href="https://github.com/RedErik21/PhotoScan/releases/download/v0.1.5/PhotoScan-0.1.5-x86_64.AppImage">
-              Download PhotoScan-0.1.5-x86_64.AppImage
+            <a class="btn btn--primary btn--lg" data-appimage-link
+              href="https://github.com/RedErik21/PhotoScan/releases/download/v0.1.12/PhotoScan-0.1.12-x86_64.AppImage">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span data-appimage-label>Download PhotoScan-0.1.12-x86_64.AppImage</span>
             </a>
             <span class="download__note">
               Zero cloud, read-only originals ·
@@ -363,7 +386,7 @@
             </details>
             <details>
               <summary>Can it delete my photos?</summary>
-              <p>No. Originals stay read-only and duplicates are separated rather than deleted. If you choose to free up space, selected files move to the Windows Recycle Bin after explicit confirmation.</p>
+              <p>No. Originals stay read-only and duplicates are separated rather than deleted. If you choose to free up space, selected files move to your system Trash after explicit confirmation.</p>
             </details>
             <details>
               <summary>How much space does it need and can I pause it?</summary>
@@ -375,7 +398,7 @@
             </details>
             <details>
               <summary>How do I update PhotoScan?</summary>
-              <p>New versions appear on GitHub Releases and in Settings &gt; Updates. Updates install on relaunch with an automatic backup.</p>
+              <p>New versions appear on GitHub Releases and in Settings &gt; Updates. On Windows, app updates are lightweight (the AI runtime stays separate) and install on relaunch with an automatic backup.</p>
             </details>
           </div>
         </div>

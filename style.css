@@ -290,11 +290,39 @@ code {
 
 /* ---------- Hero ---------- */
 .hero {
-  padding: 64px 0 48px;
+  position: relative;
+  padding: 56px 0 48px;
+  background: radial-gradient(720px 320px at 18% 0%, var(--brand-soft), transparent 70%);
 }
 
 .hero__head {
-  max-width: 680px;
+  max-width: 700px;
+}
+
+.hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  margin: 0 0 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.hero__eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--brand);
+}
+
+.hero__eyebrow-ver {
+  color: var(--brand);
+  font-weight: 650;
 }
 
 .hero h1 {
@@ -492,14 +520,24 @@ h2 {
   flex: none;
 }
 
-/* Borderless 3-column typographic highlights */
+/* 2x2 feature highlight cards */
 .highlights {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px;
-  margin-top: 44px;
-  padding-top: 32px;
-  border-top: 1px solid var(--line);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 36px;
+}
+
+.highlight {
+  padding: 20px 22px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  transition: border-color 150ms ease;
+}
+
+.highlight:hover {
+  border-color: var(--line-strong);
 }
 
 .highlight h3 {
@@ -513,6 +551,7 @@ h2 {
   margin: 0;
   color: var(--muted);
   font-size: 0.92rem;
+  line-height: 1.55;
 }
 
 /* ---------- Editorial Split (Workflow + Safety) ---------- */
