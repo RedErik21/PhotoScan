@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.13
+
+Multilingua, duplicati e backup dal telefono.
+
+- Supporto multilingua nell'applicazione (10 lingue: Italiano, English, Español, Français, Deutsch, Português, 中文, 日本語, हिन्दी, العربية con supporto RTL), con rilevamento automatico della lingua del sistema, date/numeri localizzati e selettore nella barra in alto e in Impostazioni > Aspetto.
+- Duplicati: risolto il bug della paginazione infinita che ricaricava tutti i gruppi in catena anche senza scorrere la pagina.
+- Importazione dal telefono (Windows): polling adattivo in `Wait-CopyDone` (50 → 400 ms), cache delle cartelle di staging e risoluzione percorso calcolata una sola volta per sessione.
+
 ## 0.1.12
 
 Correzioni e diagnostica.

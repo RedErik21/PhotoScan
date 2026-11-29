@@ -231,6 +231,7 @@ def copy_folders(
         shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True)
 
+    staging_resolved = staging.resolve()
     total_bytes = 0
     bytes_done = 0
     try:
@@ -249,7 +250,7 @@ def copy_folders(
                     rel = str(msg.get("rel", ""))
                     if msg.get("ok"):
                         # spostamento immediato: il file e' gia' in destinazione anche se la copia si interrompe dopo
-                        if _accept(msg, staging, dest, res):
+                        if _accept(msg, staging_resolved, dest, res):
                             res.copied += 1
                             bytes_done += int(msg.get("bytes", 0))
                     else:
@@ -269,12 +270,12 @@ def copy_folders(
     return res
 
 
-def _accept(msg: dict, staging: Path, dest: Path, res: ImportResult) -> bool:
+def _accept(msg: dict, staging_resolved: Path, dest: Path, res: ImportResult) -> bool:
     """File dichiarato copiato: controlla che sia dentro lo staging e della dimensione attesa, poi lo piazza."""
     rel = str(msg.get("rel", ""))
-    src = (staging / Path(rel)).resolve()
+    src = (staging_resolved / Path(rel)).resolve()
     try:
-        src.relative_to(staging.resolve())
+        src.relative_to(staging_resolved)
     except ValueError:
         res.errors.append(f"{rel}: percorso non valido")
         return False
@@ -288,7 +289,7 @@ def _accept(msg: dict, staging: Path, dest: Path, res: ImportResult) -> bool:
         res.errors.append(f"{rel}: copia incompleta ({actual} byte)")
         return False
     try:
-        _place(src, staging.resolve(), dest, res)
+        _place(src, staging_resolved, dest, res)
     except OSError as e:  # un errore su un file (disco pieno, permessi) non deve fermare gli altri
         res.errors.append(f"{rel}: {e}")
         return False

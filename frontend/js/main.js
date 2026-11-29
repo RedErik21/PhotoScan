@@ -1,11 +1,14 @@
 // Bootstrap: componenti M3, tema, shell (con ripiego minimale se shell.js non c'e'), router.
 import '../vendor/material-web.js';
 import { initTheme, store } from './store.js';
+import { initLang, installDomTranslator, t } from './i18n.js';
 import { api, onEvent } from './api.js';
 import { startRouter } from './router.js';
 import { mountTitlebar } from './ui/titlebar.js';
 import { errorState } from './ui/empty-state.js';
 
+initLang();
+installDomTranslator();
 initTheme();
 mountTitlebar();
 const app = document.getElementById('app');
@@ -15,7 +18,7 @@ const BOOT_START = performance.now();
 const MIN_SPLASH_MS = 2400;
 
 function setSplashStatus(text) {
-  if (splashStatus) splashStatus.textContent = text;
+  if (splashStatus) splashStatus.textContent = t(text);
 }
 
 async function dismissSplash() {

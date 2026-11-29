@@ -303,6 +303,7 @@ function Wait-CopyDone([string]$path, [long]$expected) {
     $lastGrow = Get-Date
     $last = -1
     $stable = 0
+    $pollMs = if ($expected -ge 0) { 50 } else { 400 }
     while (((Get-Date) - $lastGrow).TotalSeconds -lt 60 -and ((Get-Date) - $start).TotalSeconds -lt 3600) {
         if (Test-Path -LiteralPath $path) {
             $len = (Get-Item -LiteralPath $path).Length
@@ -314,7 +315,8 @@ function Wait-CopyDone([string]$path, [long]$expected) {
                 return $true
             }
         }
-        Start-Sleep -Milliseconds 400
+        Start-Sleep -Milliseconds $pollMs
+        if ($expected -ge 0 -and $pollMs -lt 400) { $pollMs = [Math]::Min(400, $pollMs * 2) }
     }
     return $false
 }
@@ -622,12 +624,16 @@ if ($action -eq 'copy') {
     $staging = $cfg.staging
     $idx = 0
     $fails = 0
+    $createdDirs = @{}
     foreach ($entry in $list) {
         $idx++
         $rel = $entry.rel
         $item = $entry.item
         $relDir = if ($rel.Count -gt 1) { Join-Path $staging ([System.IO.Path]::Combine([string[]]$rel[0..($rel.Count - 2)])) } else { $staging }
-        New-Item -ItemType Directory -Force -Path $relDir | Out-Null
+        if (-not $createdDirs.ContainsKey($relDir)) {
+            New-Item -ItemType Directory -Force -Path $relDir | Out-Null
+            $createdDirs[$relDir] = $true
+        }
         $relPath = ($rel -join '/')
         $expected = -1
         try { $expected = [long]$item.ExtendedProperty('System.Size') } catch { $expected = -1 }

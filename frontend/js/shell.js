@@ -10,6 +10,7 @@ import { formatNumber } from './ui/format.js';
 import { openSupportDialog } from './ui/support.js';
 import { showSnackbar } from './ui/snackbar.js';
 import { confirmDialog } from './ui/dialog.js';
+import { LANGUAGES, getLang, setLang, t } from './i18n.js';
 
 const MQ_MEDIUM = matchMedia('(min-width: 600px)');
 const MQ_EXPANDED = matchMedia('(min-width: 1024px)');
@@ -242,6 +243,24 @@ function buildTopbar() {
   store.subscribe('theme', renderTheme);
   renderTheme(store.get('theme', 'system'));
 
+  const curLang = getLang();
+  const langMenu = h('md-menu', { anchor: 'shell-lang-btn', positioning: 'popover' },
+    ...LANGUAGES.map((l) => h('md-menu-item', {
+      'data-no-i18n': '',
+      selected: l.code === curLang,
+      onclick: () => { if (l.code !== curLang) setLang(l.code); },
+    },
+    icon(l.code === curLang ? 'check' : 'language', { slot: 'start' }),
+    h('div', { slot: 'headline' }, l.name))));
+  const langBtn = h('md-icon-button', {
+    id: 'shell-lang-btn',
+    'aria-label': t('Cambia lingua'),
+    'aria-haspopup': 'menu',
+    title: t('Cambia lingua'),
+    onclick: () => { langMenu.open = !langMenu.open; },
+  }, icon('translate'));
+  const langWrap = h('span', { class: 'topbar-lang-wrap' }, langBtn, langMenu);
+
   const menuItem = (href, ic, label, cls = '') => h('md-menu-item', { href, class: cls },
     icon(ic, { slot: 'start' }), h('div', { slot: 'headline' }, label));
   const menu = h('md-menu', { anchor: 'shell-more-btn', positioning: 'popover' },
@@ -261,7 +280,7 @@ function buildTopbar() {
   return h('header', { class: 'app-topbar' },
     h('div', { class: 'topbar-heading' }, brandCompact, h('div', { class: 'topbar-titles' }, eyebrowEl, titleEl)),
     search,
-    h('div', { class: 'topbar-actions' }, chip, themeBtnCompact, more, menu));
+    h('div', { class: 'topbar-actions' }, chip, langWrap, themeBtnCompact, more, menu));
 }
 
 function renderTheme(mode) {

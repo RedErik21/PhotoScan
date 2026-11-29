@@ -5,6 +5,7 @@
 import { h, icon, debounce } from '../ui/el.js';
 import { api } from '../api.js';
 import { applyTheme, store } from '../store.js';
+import { LANGUAGES, getLang, setLang } from '../i18n.js';
 import { filterChips } from '../ui/chips.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { skeletonList } from '../ui/skeleton.js';
@@ -596,9 +597,21 @@ export function mountSection(container, { settings = {}, draft = null, onDirty =
       onChange: (id) => applyTheme(id),
     },
   );
+  const langSelect = h('select', {
+    class: 'fs-lang-select',
+    'data-no-i18n': '',
+    'aria-label': 'Lingua',
+    onchange: (e) => setLang(e.target.value),
+  }, ...LANGUAGES.map((l) => h('option', { value: l.code, selected: l.code === getLang() }, l.name)));
   const appearance = group('Aspetto', [
     h('p', { class: 'settings-hint md-typescale-body-medium' }, 'Scegli se usare il tema chiaro, scuro o quello del sistema.'),
     themeChips,
+    h('hr', {}),
+    h('div', { class: 'fs-lang-row' },
+      h('div', {},
+        h('span', { class: 'md-typescale-body-large' }, 'Lingua'),
+        h('p', { class: 'settings-hint md-typescale-body-medium', style: 'margin:2px 0 0' }, 'Scegli la lingua dell’interfaccia.')),
+      langSelect),
   ]);
   // Il tema puo' cambiare anche dal pulsante della barra in alto: le scelte devono seguirlo.
   themeChips.classList.add('settings-chips');

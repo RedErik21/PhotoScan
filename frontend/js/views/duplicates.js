@@ -805,8 +805,10 @@ export async function mount(root, { query = {}, signal } = {}) {
     return p;
   }
 
+  let sentinelVisible = false;
+
   function maybeLoad() {
-    if (state.alive && state.loaded && !state.failed && hasMore() && !state.pending) loadPage();
+    if (state.alive && state.loaded && !state.failed && hasMore() && !state.pending && sentinelVisible) loadPage();
   }
 
   function setGroupData(entry, data) {
@@ -1145,7 +1147,9 @@ export async function mount(root, { query = {}, signal } = {}) {
   const settingsReady = loadSettings();
 
   const observer = new IntersectionObserver((entries) => {
-    if (entries.some((en) => en.isIntersecting)) maybeLoad();
+    const last = entries[entries.length - 1];
+    if (last) sentinelVisible = last.isIntersecting;
+    if (sentinelVisible) maybeLoad();
   }, { rootMargin: '600px 0px' });
   observer.observe(sentinel);
   document.addEventListener('keydown', onKey, { signal });
