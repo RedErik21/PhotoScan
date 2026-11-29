@@ -3,12 +3,15 @@ e spostamento sicuro nel Cestino (reversibile, con conferma esplicita).
 """
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from .. import db as dbm, trash
 from . import deps, jobs
 
 router = APIRouter(prefix="/api", tags=["cleanup"])
@@ -208,7 +211,12 @@ def _fix_dup_keep(conn: sqlite3.Connection, gone: set[int]) -> None:
         conn.execute("UPDATE dup_keep SET cluster=? WHERE cluster=?", (new, cluster))
 
 
-def trash_file_ids(conn: sqlite3.Connection, raw_ids: list[int]) -> dict:
+def trash_file_ids(
+    conn: sqlite3.Connection,
+    raw_ids: list[int],
+    on_progress=None,
+    cancelled=None,
+) -> dict:
     """Sposta i file indicati nel Cestino, li rimuove dal catalogo e ripara eventuali gruppi duplicati.
     Lavora a blocchi, con un commit per blocco. Un file gia' sparito dal disco esce dal catalogo ma non viene
     contato come spostato nel Cestino (campo `missing`)."""
@@ -217,28 +225,51 @@ def trash_file_ids(conn: sqlite3.Connection, raw_ids: list[int]) -> dict:
         raise HTTPException(400, "Nessun file selezionato.")
     if jobs.running_job("piano") is not None or jobs.running_job("apply") is not None:
         raise HTTPException(409, "Il piano e' in ricalcolo o in applicazione: riprova tra un momento.")
+    total = len(ids)
+    done = 0
     trashed = missing = freed = 0
+    trashed_paths: list[str] = []
     errors: list[dict] = []
-    for i in range(0, len(ids), TRASH_CHUNK):
+    aborted = False
+    for i in range(0, total, TRASH_CHUNK):
+        if cancelled and cancelled():
+            aborted = True
+            break
         chunk = ids[i:i + TRASH_CHUNK]
         marks = ",".join("?" * len(chunk))
         rows = conn.execute(f"SELECT id, path, size FROM files WHERE id IN ({marks})", chunk).fetchall()
         gone: list[int] = []
         for r in rows:
+            if cancelled and cancelled():
+                aborted = True
+                break
             try:
                 moved = _send_to_recycle_bin(r["path"])
             except Exception as exc:  # noqa: BLE001
                 errors.append({"id": int(r["id"]), "path": r["path"], "error": str(exc)})
+                done += 1
+                if on_progress:
+                    on_progress(done, total, freed)
                 continue
             gone.append(int(r["id"]))
             if moved:
                 trashed += 1
                 freed += int(r["size"] or 0)
+                trashed_paths.append(str(r["path"]))
             else:
                 missing += 1
+            done += 1
+            if on_progress:
+                on_progress(done, total, freed)
         if gone:
             _forget_files(conn, gone)
-    return {"trashed": trashed, "freed_bytes": freed, "errors": errors, "missing": missing}
+        if aborted:
+            break
+    if trashed_paths:
+        dbm.set_meta(conn, "last_trash_batch", json.dumps(
+            {"at": int(time.time()), "paths": trashed_paths, "bytes": freed}, ensure_ascii=False,
+        ))
+    return {"trashed": trashed, "freed_bytes": freed, "errors": errors, "missing": missing, "cancelled": aborted}
 
 
 @router.post("/cleanup/trash")
@@ -247,3 +278,52 @@ def cleanup_trash(body: TrashIn, conn: sqlite3.Connection = Depends(deps.get_db)
     if not body.confirm:
         raise HTTPException(400, "Serve la conferma esplicita per spostare i file nel Cestino.")
     return trash_file_ids(conn, body.file_ids)
+
+
+def _read_last_trash(conn: sqlite3.Connection) -> dict | None:
+    raw = dbm.get_meta(conn, "last_trash_batch", "") or ""
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+        paths = [str(p) for p in (data.get("paths") or []) if p]
+        if not paths:
+            return None
+        return {"at": int(data.get("at") or 0), "paths": paths, "bytes": int(data.get("bytes") or 0)}
+    except (ValueError, TypeError):
+        return None
+
+
+@router.get("/cleanup/last-trash")
+def cleanup_last_trash(conn: sqlite3.Connection = Depends(deps.get_db)):
+    """Riepilogo dell'ultimo lotto spostato nel Cestino (per offrire Ripristina)."""
+    batch = _read_last_trash(conn)
+    if not batch:
+        return {"count": 0, "bytes": 0, "at": 0}
+    return {"count": len(batch["paths"]), "bytes": batch["bytes"], "at": batch["at"]}
+
+
+@router.post("/cleanup/restore")
+def cleanup_restore(conn: sqlite3.Connection = Depends(deps.get_db)):
+    """Ripristina dal Cestino del sistema i file dell'ultimo lotto cestinato (senza sovrascrivere)."""
+    batch = _read_last_trash(conn)
+    if not batch:
+        raise HTTPException(404, "Nessun lotto recente nel Cestino da ripristinare.")
+    try:
+        res = trash.restore_from_trash(batch["paths"])
+    except trash.TrashError as e:
+        raise HTTPException(400, str(e))
+    restored_set = set(res.get("restored_paths") or [])
+    remaining = [p for p in batch["paths"] if os.path.abspath(p) not in restored_set]
+    if remaining and res.get("errors"):
+        dbm.set_meta(conn, "last_trash_batch", json.dumps(
+            {"at": batch["at"], "paths": remaining, "bytes": batch["bytes"]}, ensure_ascii=False,
+        ))
+    else:
+        dbm.set_meta(conn, "last_trash_batch", "")
+    return {
+        "restored": res["restored"],
+        "missing": res["missing"],
+        "skipped_exists": res["skipped_exists"],
+        "errors": res["errors"],
+    }

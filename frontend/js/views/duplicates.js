@@ -1,6 +1,6 @@
 // Revisione dei duplicati: gruppi di foto identiche o quasi uguali, con la scelta dell'originale da tenere.
 // PhotoScan non cancella mai nulla: scegliere un originale riassegna solo i ruoli nel piano (cartelle _Duplicati).
-import { api, ApiError, fileUrl } from '../api.js';
+import { api, ApiError, fileUrl, onEvent } from '../api.js';
 import { h, icon } from '../ui/el.js';
 import { showSnackbar } from '../ui/snackbar.js';
 import { skeletonCard } from '../ui/skeleton.js';
@@ -139,6 +139,9 @@ export async function mount(root, { query = {}, signal } = {}) {
     focus: -1,
     overlay: null,
     bulkBusy: false,
+    bulkMessage: '',
+    trashJob: null,
+    lastTrash: null,
   };
 
   // Membri mostrati nella scheda corrente: quelli del tipo scelto (il conteggio coincide con il riepilogo).
@@ -269,7 +272,7 @@ export async function mount(root, { query = {}, signal } = {}) {
           img,
           h('span', { class: `dup-badge${isMaster ? '' : ' dup-badge--trash'}` },
             icon(isMaster ? 'check_circle' : 'delete'),
-            isMaster ? 'Tieni (Originale)' : 'Copia da eliminare')),
+            isMaster ? 'Originale (resta salvo)' : 'Copia extra (nel Cestino)')),
         h('div', { class: 'dup-focus-card__meta' },
           h('strong', { class: 'md-typescale-title-small', title: f.name || '' }, middleEllipsis(f.name, 28)),
           metaInline(f),
@@ -298,7 +301,7 @@ export async function mount(root, { query = {}, signal } = {}) {
         class: 'dup-btn-danger',
         disabled: state.bulkBusy || !copyIds.length,
         onclick: () => trashGroupCopies(entry),
-      }, icon('delete', { slot: 'icon' }), `Elimina ${plural(copyIds.length, 'copia', 'copie')} (${formatBytes(copyBytes)})`),
+      }, icon('delete', { slot: 'icon' }), `Tieni originale, cestina ${plural(copyIds.length, 'copia', 'copie')} (${formatBytes(copyBytes)})`),
       h('md-text-button', {
         disabled: state.focusIdx >= Math.max(state.total, state.groups.length) - 1 || state.bulkBusy,
         onclick: () => { state.focusIdx++; renderFocusStage(); },
@@ -312,9 +315,10 @@ export async function mount(root, { query = {}, signal } = {}) {
       type: 'button',
       class: `dup-density__btn${state.density === d.id ? ' is-active' : ''}`,
       'aria-pressed': String(state.density === d.id),
+      'aria-label': `Vista ${d.label.toLowerCase()}`,
       title: `Vista ${d.label.toLowerCase()}`,
       onclick: () => setDensity(d.id),
-    }, icon(d.icon), h('span', {}, d.label))));
+    }, icon(d.icon))));
   }
 
   // ---------- riepilogo e tipo ----------
@@ -363,12 +367,50 @@ export async function mount(root, { query = {}, signal } = {}) {
   }
 
   function renderActionBar() {
+    const runningTrash = state.trashJob && state.trashJob.state === 'running' ? state.trashJob : null;
     const selIds = [...state.selected];
     const hasSel = selIds.length > 0;
     const sum = state.summary?.[state.type];
     const hasGroups = (sum?.files || 0) > 0 || state.groups.length > 0;
-    actionBar.hidden = !hasGroups && !hasSel;
+    const hasRestore = (state.lastTrash?.count || 0) > 0;
+    actionBar.hidden = !hasGroups && !hasSel && !state.bulkBusy && !runningTrash && !hasRestore;
     actionBar.classList.toggle('has-selection', hasSel);
+
+    if (runningTrash) {
+      const done = Number(runningTrash.done || 0);
+      const total = Number(runningTrash.total || 0);
+      const freed = Number(runningTrash.detail || 0);
+      const pct = total > 0 ? Math.min(1, done / total) : 0;
+      const msg = total > 0
+        ? `Spostamento nel Cestino: ${formatNumber(done)} / ${formatNumber(total)}${freed > 0 ? ` (${formatBytes(freed)} liberati)` : ''}…`
+        : `${runningTrash.stage ? runningTrash.stage[0].toUpperCase() + runningTrash.stage.slice(1) : 'Preparazione'}…`;
+      const prog = total > 0
+        ? h('md-linear-progress', { value: pct, class: 'dup-trash-progress' })
+        : h('md-linear-progress', { indeterminate: true, class: 'dup-trash-progress' });
+      actionInfo.replaceChildren(
+        h('div', { class: 'dup-busy-box' },
+          h('strong', {}, msg),
+          prog));
+      actionButtons.replaceChildren(
+        h('md-outlined-button', {
+          disabled: !!runningTrash.cancel_requested,
+          onclick: () => {
+            api.post(`/jobs/${runningTrash.id}/cancel`, {}).catch(() => {
+              showSnackbar('Impossibile annullare lo spostamento.', { error: true });
+            });
+          },
+        }, icon('stop', { slot: 'icon' }), runningTrash.cancel_requested ? 'Annullamento…' : 'Annulla'));
+      return;
+    }
+
+    if (state.bulkBusy && state.bulkMessage) {
+      actionInfo.replaceChildren(
+        h('div', { class: 'dup-busy-inline' },
+          h('md-circular-progress', { indeterminate: true, class: 'dup-busy-spin' }),
+          h('strong', {}, state.bulkMessage)));
+      actionButtons.replaceChildren();
+      return;
+    }
 
     if (hasSel) {
       let bytes = 0;
@@ -427,8 +469,16 @@ export async function mount(root, { query = {}, signal } = {}) {
     const typeWord = state.type === 'exact' ? 'identiche' : 'quasi uguali';
 
     actionInfo.replaceChildren(
-      h('span', { class: 'muted' }, 'Spunta le foto da spostare nel Cestino, oppure usa un’azione rapida:'));
+      h('span', { class: 'muted' }, hasGroups
+        ? 'Spunta le foto da spostare nel Cestino, oppure usa un’azione rapida:'
+        : 'Hai spostato dei file nel Cestino: puoi ripristinarli se ci hai ripensato.'));
     actionButtons.replaceChildren(
+      hasRestore
+        ? h('md-outlined-button', {
+          disabled: state.bulkBusy,
+          onclick: () => restoreLastTrash(),
+        }, icon('restore_from_trash', { slot: 'icon' }), `Ripristina dal Cestino (${formatNumber(state.lastTrash.count)})`)
+        : null,
       visibleCopies.length
         ? h('md-text-button', {
           disabled: state.bulkBusy,
@@ -439,8 +489,9 @@ export async function mount(root, { query = {}, signal } = {}) {
         ? h('md-filled-button', {
           class: 'dup-btn-danger',
           disabled: state.bulkBusy,
+          title: 'Mantiene salvo 1 originale per ogni gruppo e sposta nel Cestino solo le copie extra',
           onclick: () => trashAllCopies(),
-        }, icon('delete_sweep', { slot: 'icon' }), `Sposta tutte nel Cestino (${formatBytes(totalBytes)})`)
+        }, icon('delete_sweep', { slot: 'icon' }), `Cestina solo le copie (${formatBytes(totalBytes)})`)
         : null);
   }
 
@@ -580,12 +631,13 @@ export async function mount(root, { query = {}, signal } = {}) {
       : '';
     const ok = await confirmDialog({
       title: `Spostare ${plural(ids.length, 'foto selezionata', 'foto selezionate')} nel Cestino?`,
-      message: `Libererai circa ${formatBytes(bytes)}. Potrai sempre recuperarle dal Cestino di Windows.${warn}`,
+      message: `Libererai circa ${formatBytes(bytes)}. Potrai sempre recuperarle dal Cestino del sistema.${warn}`,
       confirmLabel: 'Sposta nel Cestino',
       danger: true,
     });
     if (!ok || !state.alive) return;
     state.bulkBusy = true;
+    state.bulkMessage = `Spostamento di ${plural(ids.length, 'foto', 'foto')} nel Cestino…`;
     renderActionBar();
     try {
       const r = await api.post('/cleanup/trash', { file_ids: ids, confirm: true });
@@ -594,8 +646,13 @@ export async function mount(root, { query = {}, signal } = {}) {
       const trashedSet = new Set(ids.filter((id) => !failedIds.has(id)));
       pruneFilesInPlace(trashedSet, { promoteSurvivor: true });
       if (r.trashed) {
-        showSnackbar(`${plural(r.trashed, 'foto spostata', 'foto spostate')} nel Cestino (${formatBytes(r.freed_bytes)} liberati).`);
+        showSnackbar(`${plural(r.trashed, 'foto spostata', 'foto spostate')} nel Cestino (${formatBytes(r.freed_bytes)} liberati).`, {
+          actionLabel: 'Ripristina',
+          onAction: () => restoreLastTrash(),
+          duration: 9000,
+        });
         window.dispatchEvent(new CustomEvent('fotoscan:cleanup-changed'));
+        refreshLastTrash();
       }
       if (r.missing) showSnackbar(missingNote(r.missing));
       if (r.errors?.length) showSnackbar(`${plural(r.errors.length, 'file non spostato', 'file non spostati')}.`, { error: true });
@@ -604,52 +661,142 @@ export async function mount(root, { query = {}, signal } = {}) {
       if (!isAbort(e) && state.alive) showSnackbar(errMsg(e), { error: true });
     } finally {
       state.bulkBusy = false;
+      state.bulkMessage = '';
       if (state.alive) renderActionBar();
     }
   }
 
+  async function refreshLastTrash() {
+    try {
+      const info = await api.get('/cleanup/last-trash', null, signal);
+      if (!state.alive) return;
+      state.lastTrash = info?.count ? info : null;
+      renderActionBar();
+    } catch { /* ignora */ }
+  }
+
+  async function restoreLastTrash() {
+    if (state.bulkBusy || state.trashJob?.state === 'running') return;
+    const info = state.lastTrash;
+    if (!info?.count) {
+      showSnackbar('Nessun file recente da ripristinare dal Cestino.');
+      return;
+    }
+    const ok = await confirmDialog({
+      title: `Ripristinare ${plural(info.count, 'file', 'file')} dal Cestino?`,
+      message: `I file (${formatBytes(info.bytes)}) verranno rimessi nella loro cartella originale sul disco senza sovrascrivere eventuali file esistenti.`,
+      confirmLabel: `Ripristina ${formatNumber(info.count)} file`,
+    });
+    if (!ok || !state.alive) return;
+    state.bulkBusy = true;
+    state.bulkMessage = `Ripristino di ${formatNumber(info.count)} file dal Cestino…`;
+    renderActionBar();
+    try {
+      const r = await api.post('/cleanup/restore', {});
+      if (!state.alive) return;
+      if (r.restored) {
+        showSnackbar(`${plural(r.restored, 'file ripristinato', 'file ripristinati')} sul disco. Avvia un’analisi per rivederli nel catalogo.`, { duration: 8000 });
+        window.dispatchEvent(new CustomEvent('fotoscan:cleanup-changed'));
+      } else if (r.missing) {
+        showSnackbar('I file non sono più presenti nel Cestino.', { error: true });
+      }
+      if (r.skipped_exists) showSnackbar(`${plural(r.skipped_exists, 'file saltato', 'file saltati')}: esiste già nella cartella originale.`);
+      if (r.errors?.length) showSnackbar(`${plural(r.errors.length, 'file non ripristinato', 'file non ripristinati')}.`, { error: true });
+      await refreshLastTrash();
+    } catch (e) {
+      if (!isAbort(e) && state.alive) showSnackbar(errMsg(e), { error: true });
+    } finally {
+      state.bulkBusy = false;
+      state.bulkMessage = '';
+      if (state.alive) renderActionBar();
+    }
+  }
+
+  let handledTrashJobId = null;
+
+  function onTrashJobUpdate(job) {
+    if (!state.alive || !job || job.name !== 'duplicati_cestino') return;
+    state.trashJob = job;
+    if (job.state === 'running') {
+      state.bulkBusy = true;
+      renderActionBar();
+      return;
+    }
+    if (handledTrashJobId === job.id) return;
+    handledTrashJobId = job.id;
+    state.bulkBusy = false;
+    state.bulkMessage = '';
+    if (job.state === 'error') {
+      showSnackbar(job.error || 'Spostamento nel Cestino non riuscito.', { error: true });
+    } else {
+      const r = job.result || {};
+      state.selected.clear();
+      if (r.trashed) {
+        const prefix = r.cancelled ? 'Interrotto: ' : '';
+        showSnackbar(`${prefix}${plural(r.trashed, 'copia spostata', 'copie spostate')} nel Cestino (${formatBytes(r.freed_bytes)} liberati).`, {
+          actionLabel: 'Ripristina',
+          onAction: () => restoreLastTrash(),
+          duration: 9000,
+        });
+        window.dispatchEvent(new CustomEvent('fotoscan:cleanup-changed'));
+        refreshLastTrash();
+      } else if (r.cancelled) {
+        showSnackbar('Spostamento nel Cestino annullato.');
+      }
+      if (r.skipped_groups) showSnackbar(skippedNote(r.skipped_groups));
+      if (r.errors?.length) showSnackbar(`${plural(r.errors.length, 'copia non spostata', 'copie non spostate')}.`, { error: true });
+      reset();
+      refreshSummary();
+    }
+    renderActionBar();
+  }
+
   /** 1 clic: elimina tutte le copie extra del tab corrente su tutto l'archivio, tenendo tutti gli originali. */
   async function trashAllCopies() {
-    if (state.bulkBusy) return;
+    if (state.bulkBusy || state.trashJob?.state === 'running') return;
+    state.bulkBusy = true;
+    state.bulkMessage = 'Controllo delle copie da spostare nel Cestino…';
+    renderActionBar();
     let plan;
     try {
       plan = await api.post('/duplicates/trash-copies', { type: state.type, dry_run: true });
     } catch (e) {
       if (!isAbort(e) && state.alive) showSnackbar(errMsg(e), { error: true });
+      state.bulkBusy = false;
+      state.bulkMessage = '';
+      if (state.alive) renderActionBar();
       return;
     }
     if (!state.alive) return;
+    state.bulkBusy = false;
+    state.bulkMessage = '';
+    renderActionBar();
     if (!plan.files) {
       showSnackbar(plan.skipped_groups ? skippedNote(plan.skipped_groups) : 'Non ci sono copie da eliminare in questa scheda.');
       return;
     }
     const typeWord = state.type === 'exact' ? 'identiche' : 'quasi uguali';
     const ok = await confirmDialog({
-      title: `Eliminare tutte le ${formatNumber(plan.files)} copie ${typeWord}?`,
-      message: `Verranno spostate nel Cestino di Windows le copie di ${plural(plan.groups, 'gruppo', 'gruppi')}, liberando circa ${formatBytes(plan.bytes)}. Tutti gli originali restano al sicuro e potrai sempre recuperare le copie dal Cestino.${plan.skipped_groups ? ` ${skippedNote(plan.skipped_groups)}` : ''}`,
-      confirmLabel: `Sposta ${formatNumber(plan.files)} copie nel Cestino`,
+      title: `Tenere gli originali e spostare ${formatNumber(plan.files)} copie ${typeWord} nel Cestino?`,
+      message: `Per ciascuno di ${plural(plan.groups, 'gruppo', 'gruppi')} resterà salvo 1 originale. Nel Cestino del sistema verranno spostate solo le copie extra (circa ${formatBytes(plan.bytes)}), sempre ripristinabili.${plan.skipped_groups ? ` ${skippedNote(plan.skipped_groups)}` : ''}`,
+      confirmLabel: `Tieni originali e cestina ${formatNumber(plan.files)} copie`,
       danger: true,
     });
     if (!ok || !state.alive) return;
     state.bulkBusy = true;
+    state.bulkMessage = `Avvio spostamento di ${formatNumber(plan.files)} copie nel Cestino…`;
     renderActionBar();
     try {
-      const r = await api.post('/duplicates/trash-copies', { type: state.type, dry_run: false, confirm: true });
+      const job = await api.post('/duplicates/trash-copies/job', { type: state.type, dry_run: false, confirm: true });
       if (!state.alive) return;
-      state.selected.clear();
-      if (r.trashed) {
-        showSnackbar(`${plural(r.trashed, 'copia spostata', 'copie spostate')} nel Cestino (${formatBytes(r.freed_bytes)} liberati).`);
-        window.dispatchEvent(new CustomEvent('fotoscan:cleanup-changed'));
-      }
-      if (r.skipped_groups) showSnackbar(skippedNote(r.skipped_groups));
-      if (r.errors?.length) showSnackbar(`${plural(r.errors.length, 'copia non spostata', 'copie non spostate')}.`, { error: true });
-      reset();
-      refreshSummary();
+      onTrashJobUpdate(job);
     } catch (e) {
-      if (!isAbort(e) && state.alive) showSnackbar(errMsg(e), { error: true });
-    } finally {
       state.bulkBusy = false;
-      if (state.alive) renderActionBar();
+      state.bulkMessage = '';
+      if (!isAbort(e) && state.alive) {
+        showSnackbar(errMsg(e), { error: true });
+        renderActionBar();
+      }
     }
   }
 
@@ -969,9 +1116,9 @@ export async function mount(root, { query = {}, signal } = {}) {
 
     const trashGrpBtn = h('md-text-button', {
       class: 'dup-group__trash',
-      title: `Sposta ${plural(copyIds.length, 'copia', 'copie')} nel Cestino tenendo l'originale`,
+      title: `Mantiene salvo l'originale e sposta solo ${plural(copyIds.length, 'la copia', 'le copie')} nel Cestino`,
       onclick: () => trashGroupCopies(entry),
-    }, icon('delete', { slot: 'icon' }), `Elimina copie (${formatBytes(copiesBytes)})`);
+    }, icon('delete', { slot: 'icon' }), `Cestina solo copie (${formatBytes(copiesBytes)})`);
 
     const card = h('article', { class: 'card dup-group', tabindex: '-1', 'aria-label': `Gruppo ${gi + 1}` },
       h('header', { class: 'dup-group__head' },
@@ -1154,13 +1301,21 @@ export async function mount(root, { query = {}, signal } = {}) {
   observer.observe(sentinel);
   document.addEventListener('keydown', onKey, { signal });
 
+  const unsubTrashJob = onEvent('job', onTrashJobUpdate);
+  api.get('/jobs', null, signal).then((list) => {
+    const running = (list || []).find((j) => j.name === 'duplicati_cestino' && j.state === 'running');
+    if (running) onTrashJobUpdate(running);
+  }).catch(() => {});
+
   reset();
   refreshSummary();
+  refreshLastTrash();
 
   return () => {
     state.alive = false;
     state.gen++;
     state.overlay?.close();
+    unsubTrashJob();
     observer.disconnect();
     document.removeEventListener('keydown', onKey);
   };

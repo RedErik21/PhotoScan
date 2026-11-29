@@ -52,6 +52,7 @@ JOB_LABELS = {
     "plan": "calcolo del piano",
     "volti_scan": "analisi dei volti",
     "volti_cluster": "raggruppamento delle persone",
+    "duplicati_cestino": "spostamento duplicati nel Cestino",
     "volti_modelli": "download modelli volti",
     "update_download": "download dell'aggiornamento",
 }

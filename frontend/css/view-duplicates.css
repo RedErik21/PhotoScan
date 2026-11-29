@@ -150,43 +150,51 @@
   grid-column: 1 / -1;
 }
 
-/* Densita' regolabile dei gruppi (Compatta / Normale / Grande) */
+/* Densita' regolabile dei gruppi (solo icone con tooltip) */
 .dup-density {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 2px;
+  padding: 3px;
   border-radius: var(--shape-full);
-  background: var(--md-sys-color-surface-container);
+  background: var(--md-sys-color-surface-container-high, var(--md-sys-color-surface-container));
   border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .dup-density__btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  width: 34px;
   height: 30px;
-  padding: 0 10px;
+  padding: 0;
   border: 0;
   border-radius: var(--shape-full);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
-  font: 600 0.75rem/1 var(--md-ref-typeface-plain);
   cursor: pointer;
-  transition: background-color var(--dur-short) var(--motion-standard), color var(--dur-short) var(--motion-standard);
+  transition: background-color var(--dur-short) var(--motion-standard),
+              color var(--dur-short) var(--motion-standard),
+              transform var(--dur-short) var(--motion-standard);
 }
 
 .dup-density__btn:hover {
   color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-surface-container-highest, rgba(128, 128, 128, 0.1));
 }
 
 .dup-density__btn.is-active {
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.dup-density__btn:active {
+  transform: scale(0.94);
 }
 
 .dup-density__btn .material-symbols-outlined {
-  font-size: 16px;
+  font-size: 19px;
 }
 
 .dup-meta-inline {
@@ -856,4 +864,28 @@
   .dup-item__media {
     transition: none;
   }
+}
+
+/* Avanzamento spostamento massivo nel Cestino */
+.dup-busy-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 260px;
+  flex: 1 1 280px;
+}
+
+.dup-trash-progress {
+  width: 100%;
+  max-width: 460px;
+}
+
+.dup-busy-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dup-busy-spin {
+  --md-circular-progress-size: 22px;
 }

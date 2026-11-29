@@ -162,6 +162,15 @@ export const DICTS = {
     'Versione modificata': 'Edited version',
     'Immagini molto simili': 'Very similar images',
     'meno di 1 min': 'less than 1 min',
+    'Originale (resta salvo)': 'Original (kept safe)',
+    'Copia extra (nel Cestino)': 'Extra copy (to Trash)',
+    'Annullamento…': 'Cancelling…',
+    'Controllo delle copie da spostare nel Cestino…': 'Checking copies to move to Trash…',
+    'Spostamento nel Cestino annullato.': 'Move to Trash cancelled.',
+    'Vista 1 per volta': 'One-by-one view',
+    'Vista compatta': 'Compact view',
+    'Vista normale': 'Normal view',
+    'Vista grande': 'Large view',
   },
 
   es: {
@@ -305,6 +314,15 @@ export const DICTS = {
     'Versione modificata': 'Versión modificada',
     'Immagini molto simili': 'Imágenes muy similares',
     'meno di 1 min': 'menos de 1 min',
+    'Originale (resta salvo)': 'Original (a salvo)',
+    'Copia extra (nel Cestino)': 'Copia extra (a la Papelera)',
+    'Annullamento…': 'Cancelando…',
+    'Controllo delle copie da spostare nel Cestino…': 'Comprobando copias para mover a la Papelera…',
+    'Spostamento nel Cestino annullato.': 'Movimiento a la Papelera cancelado.',
+    'Vista 1 per volta': 'Vista uno a uno',
+    'Vista compatta': 'Vista compacta',
+    'Vista normale': 'Vista normal',
+    'Vista grande': 'Vista grande',
   },
 
   fr: {
@@ -447,6 +465,15 @@ export const DICTS = {
     'Versione modificata': 'Version modifiée',
     'Immagini molto simili': 'Images très similaires',
     'meno di 1 min': 'moins d’1 min',
+    'Originale (resta salvo)': 'Original (conservé)',
+    'Copia extra (nel Cestino)': 'Copie supplémentaire (Corbeille)',
+    'Annullamento…': 'Annulation…',
+    'Controllo delle copie da spostare nel Cestino…': 'Vérification des copies à mettre à la Corbeille…',
+    'Spostamento nel Cestino annullato.': 'Mise à la Corbeille annulée.',
+    'Vista 1 per volta': 'Vue un par un',
+    'Vista compatta': 'Vue compacte',
+    'Vista normale': 'Vue normale',
+    'Vista grande': 'Grande vue',
   },
 
   de: {
@@ -589,6 +616,15 @@ export const DICTS = {
     'Versione modificata': 'Bearbeitete Version',
     'Immagini molto simili': 'Sehr ähnliche Bilder',
     'meno di 1 min': 'weniger als 1 Min.',
+    'Originale (resta salvo)': 'Original (bleibt sicher)',
+    'Copia extra (nel Cestino)': 'Zusätzliche Kopie (Papierkorb)',
+    'Annullamento…': 'Wird abgebrochen…',
+    'Controllo delle copie da spostare nel Cestino…': 'Prüfe Kopien für den Papierkorb…',
+    'Spostamento nel Cestino annullato.': 'Verschieben in den Papierkorb abgebrochen.',
+    'Vista 1 per volta': 'Einzelansicht',
+    'Vista compatta': 'Kompakte Ansicht',
+    'Vista normale': 'Normale Ansicht',
+    'Vista grande': 'Große Ansicht',
   },
 
   pt: {
@@ -731,6 +767,15 @@ export const DICTS = {
     'Versione modificata': 'Versão editada',
     'Immagini molto simili': 'Imagens muito semelhantes',
     'meno di 1 min': 'menos de 1 min',
+    'Originale (resta salvo)': 'Original (mantido seguro)',
+    'Copia extra (nel Cestino)': 'Cópia extra (Lixeira)',
+    'Annullamento…': 'Cancelando…',
+    'Controllo delle copie da spostare nel Cestino…': 'Verificando cópias para mover à Lixeira…',
+    'Spostamento nel Cestino annullato.': 'Envio para a Lixeira cancelado.',
+    'Vista 1 per volta': 'Visualização um por vez',
+    'Vista compatta': 'Visualização compacta',
+    'Vista normale': 'Visualização normal',
+    'Vista grande': 'Visualização grande',
   },
 
   zh: {
@@ -873,6 +918,15 @@ export const DICTS = {
     'Versione modificata': '编辑版本',
     'Immagini molto simili': '非常相似的图片',
     'meno di 1 min': '少于 1 分钟',
+    'Originale (resta salvo)': '原图（保留）',
+    'Copia extra (nel Cestino)': '多余副本（移至回收站）',
+    'Annullamento…': '正在取消…',
+    'Controllo delle copie da spostare nel Cestino…': '正在检查要移至回收站的副本…',
+    'Spostamento nel Cestino annullato.': '已取消移至回收站。',
+    'Vista 1 per volta': '逐组视图',
+    'Vista compatta': '紧凑视图',
+    'Vista normale': '标准视图',
+    'Vista grande': '大图视图',
   },
 
   ja: {
@@ -1015,6 +1069,15 @@ export const DICTS = {
     'Versione modificata': '編集済み',
     'Immagini molto simili': '非常に似た画像',
     'meno di 1 min': '1分未満',
+    'Originale (resta salvo)': 'オリジナル（保持）',
+    'Copia extra (nel Cestino)': '余分なコピー（ゴミ箱へ）',
+    'Annullamento…': 'キャンセル中…',
+    'Controllo delle copie da spostare nel Cestino…': 'ゴミ箱へ移動するコピーを確認中…',
+    'Spostamento nel Cestino annullato.': 'ゴミ箱への移動をキャンセルしました。',
+    'Vista 1 per volta': '1件ずつ表示',
+    'Vista compatta': 'コンパクト表示',
+    'Vista normale': '標準表示',
+    'Vista grande': '大きく表示',
   },
 
   hi: {
@@ -1133,6 +1196,10 @@ export const DICTS = {
     'Errori': 'त्रुटियाँ',
     'Data sconosciuta': 'अज्ञात तिथि',
     'meno di 1 min': '1 मिनट से कम',
+    'Originale (resta salvo)': 'मूल फ़ाइल (सुरक्षित)',
+    'Copia extra (nel Cestino)': 'अतिरिक्त प्रति (ट्रैश में)',
+    'Annullamento…': 'रद्द किया जा रहा है…',
+    'Spostamento nel Cestino annullato.': 'ट्रैश में भेजना रद्द किया गया।',
   },
 
   ar: {
@@ -1251,5 +1318,9 @@ export const DICTS = {
     'Errori': 'أخطاء',
     'Data sconosciuta': 'تاريخ غير معروف',
     'meno di 1 min': 'أقل من دقيقة',
+    'Originale (resta salvo)': 'الأصل (محفوظ بأمان)',
+    'Copia extra (nel Cestino)': 'نسخة إضافية (إلى سلة المهملات)',
+    'Annullamento…': 'جارٍ الإلغاء…',
+    'Spostamento nel Cestino annullato.': 'تم إلغاء النقل إلى سلة المهملات.',
   },
 };

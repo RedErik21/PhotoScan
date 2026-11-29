@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 
 class TrashError(OSError):
@@ -289,3 +289,161 @@ def _trash_xdg(full: str) -> None:
         raise
     except OSError as e:
         raise TrashError(f"Spostamento nel Cestino non riuscito: {e}") from e
+
+
+# ------------------------------------------------------------------ Ripristino dal Cestino
+def _parse_win_i_file(data: bytes) -> tuple[int, str] | None:
+    """Legge un file metadati `$I*` del Cestino di Windows (v1 Vista/7/8, v2 Win10/11). Ritorna (filetime, orig_path)."""
+    import struct
+
+    if len(data) < 28:
+        return None
+    ver, _size, del_time = struct.unpack_from("<QQQ", data, 0)
+    if ver == 2:
+        (nchars,) = struct.unpack_from("<I", data, 24)
+        raw = data[28:28 + nchars * 2]
+    elif ver == 1:
+        raw = data[24:544]
+    else:
+        return None
+    try:
+        orig = raw.decode("utf-16-le", errors="ignore").rstrip("\x00")
+    except ValueError:
+        return None
+    return (del_time, orig) if orig else None
+
+
+def _restore_windows(targets: list[str]) -> dict:
+    """Ripristina i percorsi richiesti da `$Recycle.Bin` sui rispettivi volumi (os.rename istantaneo, mai sovrascrive)."""
+    want_by_drive: dict[str, dict[str, str]] = {}
+    for p in targets:
+        full = os.path.abspath(p)
+        drv = os.path.splitdrive(full)[0].upper()
+        if drv:
+            want_by_drive.setdefault(drv, {})[os.path.normcase(full)] = full
+
+    found: dict[str, tuple[int, Path, Path]] = {}  # norm_orig -> (del_time, r_path, i_path)
+    for drv, want in want_by_drive.items():
+        rb = Path(drv + "\\$Recycle.Bin")
+        if not rb.is_dir():
+            continue
+        try:
+            subdirs = [d for d in rb.iterdir() if d.is_dir()]
+        except OSError:
+            continue
+        for sid_dir in subdirs:
+            try:
+                entries = list(sid_dir.iterdir())
+            except OSError:
+                continue
+            for entry in entries:
+                name = entry.name
+                if not name.startswith("$I"):
+                    continue
+                try:
+                    parsed = _parse_win_i_file(entry.read_bytes())
+                except OSError:
+                    continue
+                if not parsed:
+                    continue
+                del_time, orig = parsed
+                key = os.path.normcase(os.path.abspath(orig))
+                if key not in want:
+                    continue
+                r_path = sid_dir / ("$R" + name[2:])
+                if not r_path.exists():
+                    continue
+                prev = found.get(key)
+                if prev is None or del_time > prev[0]:
+                    found[key] = (del_time, r_path, entry)
+
+    return _apply_restore(targets, found)
+
+
+def _restore_linux(targets: list[str]) -> dict:
+    """Ripristina i percorsi richiesti dai Cestini XDG (`info/*.trashinfo` + `files/*`)."""
+    want = {os.path.abspath(p): os.path.abspath(p) for p in targets}
+    trash_roots: set[tuple[Path, str | None]] = set()
+    for full in want:
+        try:
+            trash_roots.add(_trash_dirs_for(full))
+        except OSError:
+            continue
+
+    found: dict[str, tuple[int, Path, Path]] = {}
+    for trash, root in trash_roots:
+        info_dir, files_dir = trash / "info", trash / "files"
+        if not info_dir.is_dir() or not files_dir.is_dir():
+            continue
+        try:
+            infos = list(info_dir.glob("*.trashinfo"))
+        except OSError:
+            continue
+        for info_file in infos:
+            try:
+                text = info_file.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            rel = None
+            for line in text.splitlines():
+                if line.startswith("Path="):
+                    rel = unquote(line[5:].strip())
+                    break
+            if not rel:
+                continue
+            orig = os.path.abspath(rel if root is None or os.path.isabs(rel) else os.path.join(root, rel))
+            if orig not in want:
+                continue
+            f_path = files_dir / info_file.name[:-len(".trashinfo")]
+            if not f_path.exists():
+                continue
+            mtime = int(info_file.stat().st_mtime_ns)
+            prev = found.get(orig)
+            if prev is None or mtime > prev[0]:
+                found[orig] = (mtime, f_path, info_file)
+
+    return _apply_restore(targets, found)
+
+
+def _apply_restore(targets: list[str], found: dict[str, tuple[int, Path, Path]]) -> dict:
+    restored = missing = skipped_exists = 0
+    errors: list[dict] = []
+    restored_paths: list[str] = []
+    for p in targets:
+        full = os.path.abspath(p)
+        key = os.path.normcase(full) if os.name == "nt" else full
+        hit = found.get(key)
+        if hit is None:
+            missing += 1
+            continue
+        _ts, data_path, meta_path = hit
+        if os.path.lexists(full):
+            skipped_exists += 1
+            continue
+        try:
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            os.rename(str(data_path), full)
+            meta_path.unlink(missing_ok=True)
+            restored += 1
+            restored_paths.append(full)
+        except OSError as e:
+            errors.append({"path": full, "error": str(e)})
+    return {
+        "restored": restored,
+        "missing": missing,
+        "skipped_exists": skipped_exists,
+        "errors": errors,
+        "restored_paths": restored_paths,
+    }
+
+
+def restore_from_trash(paths: list[str]) -> dict:
+    """Ripristina dal Cestino del sistema i file elencati nei loro percorsi originali (senza mai sovrascrivere)."""
+    uniq = list(dict.fromkeys(os.path.abspath(p) for p in paths if p))
+    if not uniq:
+        return {"restored": 0, "missing": 0, "skipped_exists": 0, "errors": [], "restored_paths": []}
+    if os.name == "nt":
+        return _restore_windows(uniq)
+    if sys.platform.startswith("linux"):
+        return _restore_linux(uniq)
+    raise TrashError("Il ripristino dal Cestino non e' disponibile su questo sistema.")

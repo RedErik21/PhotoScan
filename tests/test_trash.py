@@ -116,6 +116,38 @@ def test_linux_xdg_trash_moves_with_trashinfo() -> None:
     assert not p.exists()
 
 
+def test_parse_win_i_file_v2() -> None:
+    import struct
+
+    orig = r"D:\Foto\2024\mare.jpg"
+    encoded = (orig + "\x00").encode("utf-16-le")
+    blob = struct.pack("<QQQI", 2, 1234, 987654321, len(orig) + 1) + encoded
+    parsed = trash._parse_win_i_file(blob)
+    assert parsed == (987654321, orig), parsed
+
+
+def test_apply_restore_moves_back_and_never_overwrites() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        orig1 = root / "sub" / "a.jpg"
+        orig2 = root / "b.jpg"
+        orig2.write_bytes(b"existing")
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        r1, i1 = bin_dir / "$R1.jpg", bin_dir / "$I1.jpg"
+        r2, i2 = bin_dir / "$R2.jpg", bin_dir / "$I2.jpg"
+        r1.write_bytes(b"foto1")
+        i1.write_bytes(b"meta1")
+        r2.write_bytes(b"foto2")
+        i2.write_bytes(b"meta2")
+        key = lambda p: os.path.normcase(os.path.abspath(str(p))) if os.name == "nt" else os.path.abspath(str(p))
+        found = {key(orig1): (10, r1, i1), key(orig2): (10, r2, i2)}
+        res = trash._apply_restore([str(orig1), str(orig2), str(root / "missing.jpg")], found)
+        assert res["restored"] == 1 and res["skipped_exists"] == 1 and res["missing"] == 1
+        assert orig1.read_bytes() == b"foto1" and not r1.exists() and not i1.exists()
+        assert orig2.read_bytes() == b"existing" and r2.exists()  # mai sovrascritto
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

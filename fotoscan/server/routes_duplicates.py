@@ -372,18 +372,11 @@ def keep_many(body: KeepManyBody, conn: sqlite3.Connection = Depends(deps.get_db
     return {"kept": kept_count, "groups_updated": groups_updated}
 
 
-@router.post("/duplicates/trash-copies")
-def trash_all_copies(body: TrashCopiesBody, conn: sqlite3.Connection = Depends(deps.get_db)):
-    """Sposta nel Cestino tutte le copie extra del tipo scelto ('exact' o 'similar'), tenendo gli originali.
-    I gruppi il cui originale non e' piu' sul disco (o e' illeggibile) vengono SALTATI: cestinare le copie
-    farebbe perdere l'unico file rimasto."""
-    if body.type not in ("exact", "similar"):
-        raise HTTPException(400, "tipo non valido: usa 'exact' o 'similar'")
-    _ensure_idle()
+def _collect_copy_ids(conn: sqlite3.Connection, dup_type: str) -> tuple[list[int], int, int, int]:
     _ensure(conn)
     raw, eff, clusters = _load(conn)
     _write_back(conn, raw, eff)
-    want = 1 if body.type == "exact" else 2
+    want = 1 if dup_type == "exact" else 2
     sizes = {r["id"]: int(r["size"] or 0) for r in conn.execute("SELECT id, size FROM files")}
     copy_ids: list[int] = []
     groups = skipped = 0
@@ -396,6 +389,18 @@ def trash_all_copies(body: TrashCopiesBody, conn: sqlite3.Connection = Depends(d
             groups += 1
             copy_ids.extend(extra)
     total_bytes = sum(sizes.get(x, 0) for x in copy_ids)
+    return copy_ids, groups, skipped, total_bytes
+
+
+@router.post("/duplicates/trash-copies")
+def trash_all_copies(body: TrashCopiesBody, conn: sqlite3.Connection = Depends(deps.get_db)):
+    """Sposta nel Cestino tutte le copie extra del tipo scelto ('exact' o 'similar'), tenendo gli originali.
+    I gruppi il cui originale non e' piu' sul disco (o e' illeggibile) vengono SALTATI: cestinare le copie
+    farebbe perdere l'unico file rimasto."""
+    if body.type not in ("exact", "similar"):
+        raise HTTPException(400, "tipo non valido: usa 'exact' o 'similar'")
+    _ensure_idle()
+    copy_ids, groups, skipped, total_bytes = _collect_copy_ids(conn, body.type)
     if body.dry_run:
         return {"groups": groups, "files": len(copy_ids), "bytes": total_bytes, "skipped_groups": skipped,
                 "dry_run": True}
@@ -407,6 +412,48 @@ def trash_all_copies(body: TrashCopiesBody, conn: sqlite3.Connection = Depends(d
     res["groups"] = groups
     res["skipped_groups"] = skipped
     return res
+
+
+@router.post("/duplicates/trash-copies/job")
+def trash_all_copies_job(body: TrashCopiesBody):
+    """Avvia in background lo spostamento nel Cestino con avanzamento live via SSE (`job`)."""
+    if body.type not in ("exact", "similar"):
+        raise HTTPException(400, "tipo non valido: usa 'exact' o 'similar'")
+    if not body.confirm:
+        raise HTTPException(400, "Serve la conferma esplicita per spostare le copie nel Cestino.")
+    _ensure_idle()
+
+    def run(job: jobs.Job) -> dict:
+        conn = deps.open_db()
+        try:
+            job.update(stage="preparazione elenco copie", done=0, total=0)
+            copy_ids, groups, skipped, _total_bytes = _collect_copy_ids(conn, body.type)
+            if not copy_ids:
+                return {"trashed": 0, "freed_bytes": 0, "errors": [], "groups": 0, "missing": 0,
+                        "skipped_groups": skipped, "cancelled": False}
+            job.update(stage="spostamento nel Cestino", done=0, total=len(copy_ids), detail="0")
+            last_emit = [0.0]
+
+            def on_prog(done: int, total: int, freed: int) -> None:
+                import time
+                now = time.monotonic()
+                if done >= total or done == 1 or now - last_emit[0] >= 0.25:
+                    last_emit[0] = now
+                    job.update(stage="spostamento nel Cestino", done=done, total=total, detail=str(freed))
+
+            res = routes_cleanup.trash_file_ids(
+                conn, copy_ids, on_progress=on_prog, cancelled=lambda: job.cancel_requested,
+            )
+            res["groups"] = groups
+            res["skipped_groups"] = skipped
+            return res
+        finally:
+            conn.close()
+
+    job, created = jobs.start_job_unique("duplicati_cestino", run, conflicts=("piano", "apply"))
+    if not created:
+        raise HTTPException(409, "Uno spostamento nel Cestino o un'altra operazione sul piano e' gia' in corso.")
+    return job.public()
 
 
 @router.post("/duplicates/keep-largest")

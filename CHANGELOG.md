@@ -4,6 +4,15 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.14
+
+Duplicati: avanzamento live, Annulla, Ripristina dal Cestino e UI più chiara.
+
+- Spostamento massivo nel Cestino (`Cestina solo le copie`) ora gira come job in background con barra di avanzamento live (file elaborati e spazio liberato) e pulsante **Annulla**; se provi a chiudere PhotoScan mentre è in corso, l'app ti avvisa.
+- **Ripristina dal Cestino**: l'ultimo lotto spostato nel Cestino viene ricordato nel catalogo e può essere ripristinato istantaneamente nei percorsi originali (Windows `$Recycle.Bin` e Linux XDG Trash) senza mai sovrascrivere file esistenti, sia dallo snackbar sia dalla barra azioni.
+- Pulsanti di densità in Duplicati ridisegnati come barra compatta solo icone con tooltip.
+- Testi e conferme di eliminazione in Duplicati resi espliciti (*«Cestina solo le copie»*, *«Originale (resta salvo)»*) per chiarire che 1 originale per gruppo resta sempre al sicuro.
+
 ## 0.1.13
 
 Multilingua, duplicati e backup dal telefono.
