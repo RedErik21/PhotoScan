@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 from fotoscan import hardware as hw_mod  # noqa: E402
 from fotoscan.config import AVAILABLE_MODELS  # noqa: E402
 
-BASE, LARGE, SO400M = (m["id"] for m in sorted(AVAILABLE_MODELS, key=lambda m: m["rank"]))
+FAST, BASE, LARGE, SO400M = (m["id"] for m in sorted(AVAILABLE_MODELS, key=lambda m: m["rank"]))
 LIB = {"photos": 1000, "videos": 100, "pending_photos": 1000, "pending_videos": 100}
 
 

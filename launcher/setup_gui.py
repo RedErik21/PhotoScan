@@ -33,6 +33,7 @@ from setup_photoscan import (
 )
 
 MODEL_DESC = {
+    "fast": "Ultra leggero (~600 MB, ~4× più veloce su CPU): ideale per PC datati o senza GPU NVIDIA.",
     "base": "Leggero e rapido, ideale su CPU o GPU con poca VRAM.",
     "large": "Buon equilibrio tra precisione dei dettagli e velocità.",
     "so400m": "Massima accuratezza in italiano e su dettagli piccoli.",
@@ -75,7 +76,7 @@ SETUP_I18N: dict[str, dict[str, str]] = {
         "Processore": "Processor", "Elaborazione locale": "Local processing",
         "Memoria RAM": "RAM Memory", "Sistema + modello AI": "System + AI model",
         "Scheda video": "Graphics card", "Accelerata": "Accelerated", "Nessuna NVIDIA": "No NVIDIA GPU",
-        "Userà il processore (CPU)": "Will use processor (CPU)", "Spazio libero": "Free space",
+        "Userà il processore (CPU)": "Will use processor (CPU)", "Usa CPU veloce (INT8)": "Uses fast CPU mode (INT8)", "Spazio libero": "Free space",
         "Pronto per la prima installazione": "Ready for first installation",
         "Avanti": "Next", "Indietro": "Back", "Installa": "Install", "Aggiorna e installa": "Update & install",
         "Scegli cosa scaricare": "Choose what to download",
@@ -85,6 +86,7 @@ SETUP_I18N: dict[str, dict[str, str]] = {
         "Solo processore (CPU)": "CPU only", "Compatibile con tutti i PC, senza scheda NVIDIA.": "Compatible with all PCs, no NVIDIA GPU needed.",
         "Analisi molto più veloce con scheda video NVIDIA.": "Much faster analysis with an NVIDIA GPU.",
         "Leggero e rapido, ideale su CPU o GPU con poca VRAM.": "Light and fast, ideal for CPU or low-VRAM GPUs.",
+        "Ultra leggero (~600 MB, ~4× più veloce su CPU): ideale per PC datati o senza GPU NVIDIA.": "Ultra light (~600 MB, ~4x faster on CPU): ideal for older PCs or no NVIDIA GPU.",
         "Buon equilibrio tra precisione dei dettagli e velocità.": "Good balance between detail accuracy and speed.",
         "Massima accuratezza in italiano e su dettagli piccoli.": "Highest accuracy on fine details and multilingual search.",
         "Versione di PhotoScan": "PhotoScan version", "La più recente (consigliata)": "Latest (recommended)",
@@ -976,8 +978,10 @@ function renderScan() {{
   }}
   const {{ hw, state, rec_runtime, rec_model, models, dest_drive }} = S.data;
   const gpuOk = !!(hw.gpu_name && hw.vram_mb >= 4000);
-  const gpuVal = hw.gpu_name || 'Nessuna NVIDIA';
-  const gpuSub = hw.gpu_name ? `${{(hw.vram_mb / 1024).toFixed(1)}} GB VRAM · CUDA pronta` : 'Userà il processore (CPU)';
+  const gpuVal = hw.gpu_name || hw.other_gpu || 'Nessuna NVIDIA';
+  const gpuSub = hw.gpu_name
+    ? `${{(hw.vram_mb / 1024).toFixed(1)}} GB VRAM · CUDA pronta`
+    : (hw.other_gpu ? 'Usa CPU veloce (INT8)' : 'Userà il processore (CPU)');
 
   let banner;
   if (state) {{

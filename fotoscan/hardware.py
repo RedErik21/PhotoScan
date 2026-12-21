@@ -101,14 +101,40 @@ def _nvidia_gpus() -> list[dict]:
     return []
 
 
+def _gpu_vendor(name: str) -> str:
+    low = name.lower()
+    if "nvidia" in low or "geforce" in low or "quadro" in low or "rtx" in low or "gtx" in low:
+        return "nvidia"
+    if "amd" in low or "radeon" in low:
+        return "amd"
+    if "intel" in low or "arc" in low or "iris" in low or "uhd" in low:
+        return "intel"
+    return "altro"
+
+
 def _other_gpus() -> list[dict]:
-    """Schede non NVIDIA (solo per informare: PhotoScan accelera solo con CUDA)."""
+    """Schede non NVIDIA (AMD, Intel, ecc.): PhotoScan usa DirectML per i volti (se presente) e CPU veloce per gli embedding."""
     if os.name != "nt":
         return []
     out = _run(["powershell", "-NoProfile", "-Command",
                 "(Get-CimInstance Win32_VideoController).Name -join \"`n\""], timeout=15)
-    return [{"name": n.strip(), "vendor": "altro", "vram_gb": None} for n in out.splitlines()
-            if n.strip() and "nvidia" not in n.lower()]
+    res = []
+    for n in out.splitlines():
+        s = n.strip()
+        if not s or "nvidia" in s.lower():
+            continue
+        res.append({"name": s, "vendor": _gpu_vendor(s), "vram_gb": None})
+    return res
+
+
+def _has_directml() -> bool:
+    if os.name != "nt":
+        return False
+    try:
+        metadata.version("onnxruntime-directml")
+        return True
+    except metadata.PackageNotFoundError:
+        return False
 
 
 def _torch_info() -> dict:
@@ -146,8 +172,12 @@ def detect(refresh: bool = False) -> dict:
             "fix": "pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126",
         })
     elif others and device == "cpu":
+        g0 = others[0]
+        v = g0.get("vendor", "altro")
+        v_txt = "AMD" if v == "amd" else "Intel" if v == "intel" else "non NVIDIA"
+        dml_note = " I volti usano DirectML." if _has_directml() else ""
         issues.append({"code": "gpu_non_supportata",
-                       "message": f"La scheda video ({others[0]['name']}) non è NVIDIA: PhotoScan userà il processore."})
+                       "message": f"Scheda video {v_txt} rilevata ({g0['name']}): per gli embedding verrà usato il processore in modalità veloce.{dml_note}"})
     best = max(gpus, key=lambda g: g["vram_gb"]) if gpus else None
     _cache = {
         "os": platform.platform(),
@@ -184,6 +214,9 @@ def batch_for(hw: dict, model: dict) -> int:
     ram = hw.get("ram_gb")
     if ram is not None and ram < model["download_gb"] * 1.5 + 2:   # pesi float32 + sistema
         return 0
+    cores = (hw.get("cpu") or {}).get("cores") or 4
+    if (ram is not None and ram < 8.0) or cores <= 4:
+        return 8
     return 16
 
 
@@ -264,8 +297,16 @@ def _recommend(hw: dict, rows: list[dict]) -> dict:
         pick = max((r for r in fit if r["rank"] <= (2 if big else 1)), key=lambda r: r["rank"], default=fit[0])
         why = "Sul chip Apple conviene un modello medio o leggero."
     else:
-        pick = min(fit, key=lambda r: r["rank"])
-        why = "Senza scheda video NVIDIA conviene il modello più leggero: quelli grandi richiederebbero giorni."
+        cores = hw["cpu"].get("cores") or max(1, (hw["cpu"]["threads"] or 4) // 2)
+        ram = hw.get("ram_gb")
+        low_spec = (ram is not None and ram < 8.0) or cores <= 4
+        if low_spec:
+            pick = min(fit, key=lambda r: r["rank"])
+            why = "PC con poca RAM o pochi core senza GPU NVIDIA: il modello ultra veloce è ideale."
+        else:
+            base = next((r for r in fit if r["id"] == "google/siglip2-base-patch16-224"), None)
+            pick = base or min(fit, key=lambda r: r["rank"])
+            why = "Senza scheda video NVIDIA: SigLIP 2 Base con modalità veloce CPU è un buon equilibrio; per massima velocità puoi scegliere il modello ultra veloce."
     # Se abbiamo misure, il tempo conta: scegli il piu' accurato che chiude l'archivio entro TARGET_HOURS.
     if timed and hw["device"] != "mps":
         ok = [r for r in timed if r["eta_total_s"] <= TARGET_HOURS * 3600]

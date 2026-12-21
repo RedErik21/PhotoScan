@@ -41,7 +41,7 @@ export function mountHardware(root, { current, onApply }) {
   function specs(hw) {
     const gpu = hw.gpu
       ? `${hw.gpu.name} · ${fmt1(hw.gpu.vram_gb)} GB di memoria`
-      : (hw.gpus[0] ? `${hw.gpus[0].name} (non utilizzabile)` : 'Nessuna scheda video dedicata');
+      : (hw.gpus[0] ? `${hw.gpus[0].name} (CPU veloce / DirectML)` : 'Nessuna scheda video dedicata');
     const cores = hw.cpu.cores ? `${hw.cpu.cores} core, ${hw.cpu.threads} thread` : `${hw.cpu.threads} thread`;
     return h('dl', { class: 'settings-info md-typescale-body-medium' },
       h('dt', {}, 'Scheda video'), h('dd', {}, gpu),

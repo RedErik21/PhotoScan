@@ -111,7 +111,24 @@ class Embedder:
             log.warning("dispositivo %s non utilizzabile (%s): ripiego sul processore", self.device, e)
             self.device, dtype = "cpu", torch.float32
             model = model.to("cpu").float()
-        self.model = model.eval()
+        model = model.eval()
+        if self.device == "cpu":
+            try:
+                cores = max(1, (os.cpu_count() or 4) // 2)
+                torch.set_num_threads(cores)
+                torch.set_num_interop_threads(1)
+            except Exception:  # noqa: BLE001 - gia' impostato in questo processo
+                pass
+            if getattr(cfg, "cpu_fast", True):
+                try:
+                    q_mod = getattr(torch, "ao", None) and getattr(torch.ao, "quantization", None)
+                    q_fn = getattr(q_mod, "quantize_dynamic", None) or getattr(getattr(torch, "quantization", None), "quantize_dynamic", None)
+                    if q_fn is not None:
+                        model = q_fn(model, {torch.nn.Linear}, dtype=torch.qint8)
+                        log.info("modalita' veloce CPU attiva (INT8)")
+                except Exception as e:  # noqa: BLE001 - alcuni modelli/architetture non supportano quantize_dynamic
+                    log.debug("quantizzazione INT8 non applicata (%s): uso float32", e)
+        self.model = model
         self.tokenizer = netguard.load_pretrained(AutoTokenizer.from_pretrained, cfg.model_name)
         proc = netguard.load_pretrained(AutoProcessor.from_pretrained, cfg.model_name)
         ip = proc.image_processor

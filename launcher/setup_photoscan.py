@@ -44,6 +44,7 @@ RETRIES = 4
 
 # Modelli: stessi id e dimensioni di fotoscan/config.py (AVAILABLE_MODELS).
 MODELS = {
+    "fast": {"id": "laion/CLIP-ViT-B-32-laion2B-s34B-b79K", "label": "CLIP ViT-B/32 — ultra veloce", "download_gb": 0.6},
     "base": {"id": "google/siglip2-base-patch16-224", "label": "SigLIP 2 Base — veloce", "download_gb": 1.5},
     "large": {"id": "google/siglip2-large-patch16-384", "label": "SigLIP 2 Large — alta precisione", "download_gb": 3.5},
     "so400m": {"id": "google/siglip2-so400m-patch14-384", "label": "SigLIP 2 SO400M — massima precisione", "download_gb": 4.5},
@@ -58,6 +59,7 @@ class Hardware:
     gpu_name: str | None
     vram_mb: int
     free_disk_gb: float
+    other_gpu: str | None = None
 
 
 def detect_hardware(data_dir: Path) -> Hardware:
@@ -66,6 +68,7 @@ def detect_hardware(data_dir: Path) -> Hardware:
     cores = psutil.cpu_count(logical=False) or psutil.cpu_count() or 1
     ram_gb = psutil.virtual_memory().total / GB
     gpu_name, vram_mb = None, 0
+    other_gpu = None
     try:
         out = subprocess.run(
             ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
@@ -76,11 +79,26 @@ def detect_hardware(data_dir: Path) -> Hardware:
             gpu_name, vram_mb = name.strip(), int(float(mem.strip()))
     except (OSError, ValueError, subprocess.SubprocessError):
         pass  # niente nvidia-smi: nessuna GPU NVIDIA utilizzabile
+    if not gpu_name and os.name == "nt":
+        try:
+            out_other = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 "(Get-CimInstance Win32_VideoController).Name -join \"`n\""],
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=10, creationflags=0x08000000,
+            ).stdout.splitlines()
+            for line in out_other:
+                s = line.strip()
+                if s and "nvidia" not in s.lower():
+                    other_gpu = s
+                    break
+        except (OSError, subprocess.SubprocessError):
+            pass
     probe = data_dir
     while not probe.exists() and probe != probe.parent:  # disco su cui verrà creata la cartella dati
         probe = probe.parent
     free_gb = shutil.disk_usage(str(probe)).free / GB
-    return Hardware(cores, ram_gb, gpu_name, vram_mb, free_gb)
+    return Hardware(cores, ram_gb, gpu_name, vram_mb, free_gb, other_gpu)
 
 
 def recommend(hw: Hardware) -> tuple[str, str]:
@@ -89,6 +107,8 @@ def recommend(hw: Hardware) -> tuple[str, str]:
         return "gpu", "so400m"
     if hw.gpu_name and hw.vram_mb >= 4000 and hw.ram_gb >= 8:
         return "gpu", "large"
+    if not hw.gpu_name and (hw.ram_gb < 8 or hw.cores <= 4):
+        return "cpu", "fast"
     return "cpu", "base"
 
 

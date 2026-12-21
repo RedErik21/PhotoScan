@@ -97,8 +97,9 @@ def models_present(cfg: Config | None = None) -> bool:
     return det.is_file() and det.stat().st_size > 1_000_000 and rec.is_file() and rec.stat().st_size > 10_000_000
 
 
-# Impostato quando CUDA risulta dichiarata ma inutilizzabile (driver/CUDA/cuDNN mancanti): da li' si usa la CPU.
+# Impostato quando CUDA o DirectML risultano dichiarati ma inutilizzabili (driver/librerie mancanti): da li' si usa la CPU.
 _CUDA_FAILED = False
+_DML_FAILED = False
 
 
 def active_provider() -> str | None:
@@ -108,6 +109,8 @@ def active_provider() -> str | None:
         provs = ort.get_available_providers()
         if "CUDAExecutionProvider" in provs and not _CUDA_FAILED:
             return "CUDAExecutionProvider"
+        if "DmlExecutionProvider" in provs and not _DML_FAILED:
+            return "DmlExecutionProvider"
         if "CPUExecutionProvider" in provs:
             return "CPUExecutionProvider"
         return provs[0] if provs else None
@@ -120,7 +123,7 @@ def availability(cfg: Config | None = None) -> tuple[bool, str]:
     try:
         import onnxruntime  # noqa: F401
     except Exception:
-        return False, "Pacchetto onnxruntime-gpu (o onnxruntime) non installato."
+        return False, "Pacchetto onnxruntime-gpu / onnxruntime-directml (o onnxruntime) non installato."
     prov = active_provider()
     if not prov:
         return False, "Nessun provider onnxruntime disponibile."
@@ -128,6 +131,8 @@ def availability(cfg: Config | None = None) -> tuple[bool, str]:
         return True, "Modelli volti da scaricare al primo avvio (~170 MB)."
     if prov == "CUDAExecutionProvider":
         return True, "Pronto su GPU NVIDIA (CUDA)."
+    if prov == "DmlExecutionProvider":
+        return True, "Pronto su GPU Windows (DirectML — AMD / Intel / NVIDIA)."
     return True, "Pronto su CPU (piu' lento senza GPU)."
 
 
@@ -330,7 +335,7 @@ class OnnxFaceEngine:
         netguard.quiet_onnxruntime(ort)
         self.cfg = cfg or load_config()
         self.det_size = int(det_size if det_size is not None else getattr(self.cfg, "faces_det_size", 640))
-        global _CUDA_FAILED
+        global _CUDA_FAILED, _DML_FAILED
         det_path, rec_path = ensure_models(self.cfg)
         self._anchor_cache: dict[tuple[int, int, int], np.ndarray] = {}
 
@@ -345,16 +350,24 @@ class OnnxFaceEngine:
             self.provider = self.det.get_providers()[0]
             self._det_in = self.det.get_inputs()[0].name
             self._rec_in = self.rec.get_inputs()[0].name
-            # Prova a vuoto: CUDA puo' creare la sessione e poi fallire alla prima inferenza (cuDNN mancante, memoria)
+            # Prova a vuoto: CUDA/DirectML possono creare la sessione e poi fallire alla prima inferenza
             self.detect_boxes(Image.new("RGB", (64, 64), (128, 128, 128)))
             self.embed_crops([np.zeros((112, 112, 3), dtype=np.uint8)])
 
-        if active_provider() == "CUDAExecutionProvider":
+        prov = active_provider()
+        if prov == "CUDAExecutionProvider":
             try:
                 _build(["CUDAExecutionProvider", "CPUExecutionProvider"])
             except Exception as exc:  # noqa: BLE001
                 log.warning("volti: GPU CUDA non utilizzabile (%s): uso la CPU", exc)
                 _CUDA_FAILED = True
+                _build(["CPUExecutionProvider"])
+        elif prov == "DmlExecutionProvider":
+            try:
+                _build(["DmlExecutionProvider", "CPUExecutionProvider"])
+            except Exception as exc:  # noqa: BLE001
+                log.warning("volti: GPU DirectML non utilizzabile (%s): uso la CPU", exc)
+                _DML_FAILED = True
                 _build(["CPUExecutionProvider"])
         else:
             _build(["CPUExecutionProvider"])

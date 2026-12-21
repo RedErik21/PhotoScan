@@ -14,8 +14,9 @@ import { formatBytes, formatNumber } from '../ui/format.js';
 import { mountHardware } from './settings-hardware.js';
 
 // Campi del server gestiti da questa sezione (solo impostazioni generiche dell'app).
-const KEYS = ['source_dir', 'model_name', 'device', 'batch_size', 'workers', 'enable_faces'];
+const KEYS = ['source_dir', 'model_name', 'device', 'cpu_fast', 'batch_size', 'workers', 'enable_faces'];
 const FALLBACK_MODELS = [
+  { id: 'laion/CLIP-ViT-B-32-laion2B-s34B-b79K', label: 'CLIP ViT-B/32 — Ultra veloce', hint: 'Leggerissimo (~600 MB, ~4× più veloce di SigLIP 2 su CPU). Ideale su PC datati o senza GPU NVIDIA.' },
   { id: 'google/siglip2-base-patch16-224', label: 'SigLIP 2 Base (224×224) — Veloce', hint: 'Bilanciato e leggero (download ~1,5 GB). Ottimo sia su CPU che su GPU.' },
   { id: 'google/siglip2-large-patch16-384', label: 'SigLIP 2 Large (384×384) — Alta precisione', hint: 'Quasi 3× i pixel (download ~3,5 GB): riconosce dettagli più fini. Consigliata GPU NVIDIA.' },
   { id: 'google/siglip2-so400m-patch14-384', label: 'SigLIP 2 SO400M (384×384) — Massima precisione', hint: 'Il modello più accurato (download ~4,5 GB), eccellente in italiano. Consigliata GPU NVIDIA.' },
@@ -650,12 +651,23 @@ export function mountSection(container, { settings = {}, draft = null, onDirty =
     onPick: (v) => { values.device = v; refresh(); },
     options: deviceOptions,
   });
+  const cpuFastTitle = labelId('cpu-fast-title');
+  const cpuFastSwitch = h('md-switch', {});
+  cpuFastSwitch.selected = values.cpu_fast !== false;
+  cpuFastSwitch.setAttribute('aria-labelledby', cpuFastTitle);
+  cpuFastSwitch.addEventListener('change', () => { values.cpu_fast = cpuFastSwitch.selected; refresh(); });
   const calc = group('Modello AI e calcolo', [
     modelSlot,
     calcSlot,
     h('hr', {}),
     h('p', { id: deviceTitle, class: 'settings-hint md-typescale-body-medium' }, 'Dove eseguire il riconoscimento delle foto.'),
     deviceGroup,
+    h('div', { class: 'settings-switch' },
+      h('div', { class: 'settings-switch__text' },
+        h('span', { id: cpuFastTitle, class: 'md-typescale-body-large' }, 'Modalità veloce su processore (INT8)'),
+        h('span', { class: 'settings-hint md-typescale-body-medium' },
+          'Attiva di default quando si usa la CPU: accelera l’analisi sui PC senza GPU NVIDIA o più datati.')),
+      cpuFastSwitch),
     h('div', { class: 'settings-numbers' },
       numberField('batch_size', 'Foto per volta', 1, 512, 'Valori più alti sono più veloci ma usano più memoria.'),
       numberField('workers', 'Elaborazioni contemporanee', 1, 32, 'Quanti file elaborare insieme.')),

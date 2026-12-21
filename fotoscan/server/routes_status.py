@@ -24,7 +24,7 @@ from .deps import get_cfg, get_db, reload_cfg
 router = APIRouter(prefix="/api", tags=["status"])
 
 SETTING_KEYS = [
-    "source_dir", "output_dir", "model_name", "device", "batch_size", "workers", "score_threshold",
+    "source_dir", "output_dir", "model_name", "device", "cpu_fast", "batch_size", "workers", "score_threshold",
     "score_temperature", "event_gap_hours", "max_event_days", "min_event_size", "event_burst_ratio", "event_names", "min_context_size", "near_dup_threshold",
     "near_dup_seconds", "near_dup_name_rule", "dup_mode", "link_mode", "folder_template", "labels",
     "null_prompts", "video_fractions", "enable_faces", "faces_threshold", "faces_assign_threshold",
@@ -306,6 +306,7 @@ _CHECKS: dict[str, Callable[[Any], Any]] = {
     "output_dir": _output_path("La cartella di destinazione"),
     "model_name": _text("Il nome del modello", 200),
     "device": _choice("Il dispositivo", ("auto", "cuda", "mps", "cpu")),
+    "cpu_fast": _flag("La modalita' veloce su processore"),
     "batch_size": _num("La dimensione del lotto", 1, 512, integer=True),
     "workers": _num("Il numero di processi", 1, 32, integer=True),
     "score_threshold": _num("La soglia di punteggio", 0, 1),

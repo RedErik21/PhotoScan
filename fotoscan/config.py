@@ -45,6 +45,12 @@ VIDEO_EXT = (".mp4", ".mov", ".mkv", ".avi", ".m4v", ".3gp", ".wmv")
 # esperti) e aggiungere modelli suoi (Config.custom_models): vedi model_profile() e all_models().
 AVAILABLE_MODELS: list[dict] = [
     {
+        "id": "laion/CLIP-ViT-B-32-laion2B-s34B-b79K",
+        "label": "CLIP ViT-B/32 — Ultra veloce",
+        "hint": "Leggerissimo (~600 MB, ~4× più veloce di SigLIP 2 su CPU). Ideale su PC datati, con poca RAM o senza GPU NVIDIA.",
+        "rank": 0, "calibrated": False, "temp_factor": 1.0, "gflops": 9, "download_gb": 0.6, "weights_gb": 0.3, "act_gb_per_img": 0.003,
+    },
+    {
         "id": "google/siglip2-base-patch16-224",
         "label": "SigLIP 2 Base (224×224) — Veloce",
         "hint": "Bilanciato e leggero (download ~1,5 GB). Ottimo sia su CPU che su GPU.",
@@ -118,6 +124,7 @@ class Config:
 
     model_name: str = "google/siglip2-base-patch16-224"
     device: str = "auto"  # auto | cuda | mps | cpu
+    cpu_fast: bool = True  # su CPU applica quantizzazione dinamica INT8 + thread fisici (piu' veloce su PC senza GPU NVIDIA)
     batch_size: int = 64
     workers: int = 8
     video_fractions: list[float] = field(default_factory=lambda: [0.15, 0.50, 0.85])

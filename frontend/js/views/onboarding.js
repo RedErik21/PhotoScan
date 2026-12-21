@@ -495,10 +495,10 @@ export async function mount(root, { navigate, signal }) {
           }
         : {
             kind: 'info',
-            title: 'Elaborazione sul processore',
+            title: 'Elaborazione sul processore (modalità veloce)',
             desc: cpuName
-              ? `Userà ${cpuName}. Funziona regolarmente, ma l’analisi sarà più graduale.`
-              : 'Funziona regolarmente su CPU, ma l’analisi richiederà più tempo.',
+              ? `Userà ${cpuName}${gpuName ? ` (GPU ${gpuName})` : ''} con modalità veloce INT8. Per PC meno potenti puoi scegliere il modello Ultra veloce in Impostazioni.`
+              : 'Funziona su CPU con modalità veloce INT8 attiva; per PC datati puoi scegliere il modello Ultra veloce in Impostazioni.',
           },
       st.ffmpeg
         ? {

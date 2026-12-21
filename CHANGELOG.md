@@ -4,6 +4,15 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.20
+
+Prestazioni su PC senza GPU NVIDIA (AMD, Intel, CPU e PC datati).
+
+- **Rilevazione automatica + scelta utente:** riconosciute le GPU AMD/Intel su Windows e i PC con poca RAM/pochi core, proponendo automaticamente il profilo più adatto (e lasciando all'utente la scelta in Onboarding, Impostazioni e Installer).
+- **Modalità veloce su processore (INT8):** attiva di default su CPU (`cpu_fast`), ottimizza thread fisici e quantizzazione dinamica `INT8` (disattivabile in Impostazioni > Generale > Modello AI e calcolo).
+- **Nuovo modello ultra veloce (`CLIP ViT-B/32`, ~600 MB):** ~4× più rapido su CPU rispetto a SigLIP 2, consigliato automaticamente su PC con < 8 GB di RAM o ≤ 4 core senza NVIDIA e selezionabile anche in `PhotoScan-Setup.exe`.
+- **Volti su GPU AMD/Intel (Windows DirectML):** supporto a `DmlExecutionProvider` in `onnxruntime` con ripiego automatico su CPU.
+
 ## 0.1.19
 
 Icona barra delle applicazioni su Windows e aggiornamento automatico di piano e duplicati.
