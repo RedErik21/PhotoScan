@@ -23,7 +23,7 @@ export async function mount(root, ctx) {
   let broken = null;
   let busy = false;
 
-  const host = h('div', { class: 'view', style: { maxWidth: '1080px', marginInline: 'auto' } });
+  const host = h('div', { class: 'view' });
   root.replaceChildren(host);
 
   async function loadAll() {
@@ -107,7 +107,7 @@ export async function mount(root, ctx) {
     }
 
     const brokenTotal = broken?.total || 0;
-    const catalogCard = h('section', { class: 'card', style: { padding: '20px', marginBottom: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
+    const catalogCard = h('section', { class: 'card', style: { padding: '20px', marginBottom: '16px', display: 'flex', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
       h('div', {},
         h('h2', { class: 'md-typescale-title-medium', style: { margin: '0 0 4px' } }, 'Stato nel catalogo'),
         h('p', { class: 'muted md-typescale-body-small', style: { margin: 0 } },

@@ -1,7 +1,7 @@
 /* Vista NAS: stato disco di rete, invio verificato, ricezione, pulizia sicura nel Cestino e registro. */
 
 .nas-view {
-  max-width: 1080px;
+  width: 100%;
   width: 100%;
   margin-inline: auto;
   display: flex;

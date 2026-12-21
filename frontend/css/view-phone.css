@@ -1,7 +1,7 @@
 /* Vista "Importa dal telefono" (frontend/js/views/phone.js).
    Solo token M3/tema: supporto automatico tema chiaro/scuro. */
 
-.phone-page { display: flex; flex-direction: column; gap: var(--sp-5); max-width: 1120px; }
+.phone-page { display: flex; flex-direction: column; gap: var(--sp-5); width: 100%; }
 .phone-slot:empty { display: none; }
 .phone-h2 { margin: 0; }
 .phone-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }

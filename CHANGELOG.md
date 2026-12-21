@@ -4,6 +4,13 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.29
+
+Layout a tutta larghezza su tutte le pagine.
+
+- **Rimosso il limite orizzontale (`max-width`)** dalle pagine *Organizza*, *Aiuto*, *NAS*, *Telefono*, *Impostazioni* e *File illeggibili*, così tutte le viste sfruttano l'intera larghezza della finestra.
+- **File illeggibili:** allineata orizzontalmente la card «Stato nel catalogo» (`flex-direction: row`).
+
 ## 0.1.28
 
 Pagina **Luoghi** ripulita e resa più utile.

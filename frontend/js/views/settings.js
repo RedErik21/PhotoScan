@@ -38,14 +38,14 @@ const PLAN_KEYS = new Set([...LABEL_KEYS]);
 
 const STYLE_ID = 'fs-settings-style';
 const CSS = `
-.settings-view > .view-header { max-width: 1080px; width: 100%; margin-inline: auto; }
+.settings-view > .view-header { width: 100%; }
 .settings-body { min-width: 0; }
-.settings-section { display: flex; flex-direction: column; gap: var(--sp-6); max-width: 1080px; width: 100%; margin-inline: auto; min-width: 0; }
-.settings-section--wide { max-width: 1180px; }
+.settings-section { display: flex; flex-direction: column; gap: var(--sp-6); width: 100%; min-width: 0; }
+.settings-section--wide { width: 100%; }
 .settings-savebar {
   position: sticky; bottom: var(--sp-3); z-index: var(--z-raised);
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3);
-  max-width: 1080px; width: 100%; margin: var(--sp-6) auto 0; padding: var(--sp-3) var(--sp-5);
+  width: 100%; margin: var(--sp-6) 0 0; padding: var(--sp-3) var(--sp-5);
   border-radius: var(--shape-md);
   border: 1px solid var(--md-sys-color-outline-variant);
   /* Elevazione tonale (tinta primary al 8% sopra surface-container-high) + ombra leggera, non ombra piena. */
@@ -57,10 +57,10 @@ const CSS = `
 .settings-savebar__text { flex: 1 1 200px; min-width: 0; margin: 0; }
 .settings-savebar__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-inline-start: auto; }
 .settings-tabs { margin-top: var(--sp-2); margin-bottom: var(--sp-4); }
-.settings-view .settings-tabs { max-width: 1080px; width: 100%; margin-inline: auto; }  /* stessa colonna centrata dei contenuti */
+.settings-view .settings-tabs { width: 100%; }
 .settings-plan {
   display: flex; flex-direction: column; gap: var(--sp-3);
-  max-width: 1080px; width: 100%; margin: var(--sp-6) auto 0; padding: var(--sp-5);
+  width: 100%; margin: var(--sp-6) 0 0; padding: var(--sp-5);
   border-radius: var(--shape-md);
   border: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface-container);

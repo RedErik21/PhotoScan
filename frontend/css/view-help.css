@@ -1,7 +1,7 @@
 /* Aiuto (view help.js): centrata, ampia (max 1080px) e ariosa. Solo token M3. */
 .help-page {
   display: flex; flex-direction: column; gap: var(--sp-8, 32px);
-  max-width: 1080px; width: 100%; margin: 0 auto;
+  width: 100%;
   padding-bottom: var(--sp-12, 48px);
   box-sizing: border-box;
 }
