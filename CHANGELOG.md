@@ -4,6 +4,12 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.26
+
+Fix definitivo dell'icona di PhotoScan nella barra delle applicazioni di Windows 11.
+
+- **Windows 11 taskbar icon (`PKEY_AppUserModel_RelaunchIconResource`):** corretto il valore passato a Windows Shell da `,0` (ID risorsa inesistente che faceva mostrare il foglio bianco) al percorso diretto di `photoscan.ico` (con ripiego `,-1` sul `RT_GROUP_ICON` ID `1` dell'eseguibile).
+
 ## 0.1.25
 
 Centratura pixel-perfect delle icone in tutta l'app e rifinitura della Rubrica **Persone**.

@@ -812,7 +812,8 @@ def _set_window_identity(window) -> None:
         try:
             fmt_aumid = GUID.from_str("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}")
             relaunch_cmd = f'"{sys.executable}"' if FROZEN else f'"{sys.executable}" -m fotoscan.desktop'
-            relaunch_icon = f"{sys.executable},0" if FROZEN else f"{APP_ICON},0"
+            # PKEY_AppUserModel_RelaunchIconResource accetta un percorso .ico diretto oppure "<exe>,-<resId>" (PyInstaller usa id=1, non ,0).
+            relaunch_icon = str(APP_ICON) if APP_ICON.is_file() else f"{sys.executable},-1"
             props = [
                 (5, APP_USER_MODEL_ID),         # PKEY_AppUserModel_ID
                 (2, relaunch_cmd),              # PKEY_AppUserModel_RelaunchCommand
