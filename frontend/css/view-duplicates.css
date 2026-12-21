@@ -200,6 +200,10 @@
   transform: scale(0.94);
 }
 
+.dup-density__btn md-icon {
+  --md-icon-size: 19px;
+}
+
 .dup-density__btn .material-symbols-outlined {
   font-size: 19px;
   line-height: 1;

@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.25
+
+Centratura pixel-perfect delle icone in tutta l'app e rifinitura della Rubrica **Persone**.
+
+- **Centratura globale delle icone:** allineati `md-icon` e `.material-symbols-outlined` (`inline-flex`, `--md-icon-size`) così ogni icona dentro cerchi, pulsanti pill, barra duplicati, vista Organizza e pulsante guida `?` risulta perfettamente centrata.
+- **Persone — pulsante «Persone da identificare (N)»:** la Rubrica mostra di default le persone già nominate in modo pulito e nasconde i volti non identificati (e i suggerimenti di unione) dietro il pulsante dedicato **«Persone da identificare (N)»**, con ritorno immediato alla rubrica.
+- **Rifinitura pulsante `?`:** migliorato il posizionamento e il bordo del tasto guida flottante in alto a destra.
+
 ## 0.1.24
 
 Pagina **Persone** ripensata come **Rubrica** per gestire facilmente anche centinaia di volti.

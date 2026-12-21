@@ -1118,7 +1118,9 @@ export async function mount(root, { navigate, query = {}, signal } = {}) {
       h('div', {},
         h('h1', { class: 'md-typescale-headline-medium' }, 'Persone'),
         h('p', { class: 'muted md-typescale-body-medium' },
-          'Volti riconosciuti localmente sul tuo PC. Dai un nome alle persone, usa il pulsante Unisci sulle card o trascina una card sopra un’altra.')));
+          people.length
+            ? `${plural(people.filter((p) => p.name && p.name.trim()).length, 'persona in rubrica', 'persone in rubrica')} · ${formatNumber(people.length)} volti totali`
+            : 'Rubrica dei volti riconosciuti localmente sul tuo PC.')));
 
     // Stato 1: disattivato nelle impostazioni
     if (settingsInfo && !settingsInfo.enable_faces) {
@@ -1288,26 +1290,33 @@ export async function mount(root, { navigate, query = {}, signal } = {}) {
       },
     });
 
+    const showUnidentified = dirTab === 'unnamed';
     const dirControls = h('div', { class: 'people-dir-bar' },
-      h('div', { class: 'people-dir-tabs', role: 'tablist', 'aria-label': 'Filtra rubrica' },
-        h('button', {
-          type: 'button', role: 'tab', 'aria-selected': String(dirTab === 'named'),
-          class: `people-dir-tab${dirTab === 'named' ? ' is-active' : ''}`,
-          onclick: () => { dirTab = 'named'; dirSort = 'alpha'; renderList(); },
-        }, icon('contacts'), h('span', {}, `Con nome (${formatNumber(namedCount)})`)),
-        h('button', {
-          type: 'button', role: 'tab', 'aria-selected': String(dirTab === 'unnamed'),
-          class: `people-dir-tab${dirTab === 'unnamed' ? ' is-active' : ''}`,
-          onclick: () => { dirTab = 'unnamed'; dirSort = 'count'; renderList(); },
-        }, icon('person_add'), h('span', {}, `Da nominare (${formatNumber(unnamedCount)})`)),
-        h('button', {
-          type: 'button', role: 'tab', 'aria-selected': String(dirTab === 'all'),
-          class: `people-dir-tab${dirTab === 'all' ? ' is-active' : ''}`,
-          onclick: () => { dirTab = 'all'; renderList(); },
-        }, icon('groups'), h('span', {}, `Tutte (${formatNumber(people.length)})`))),
-      h('div', { class: 'people-dir-right' },
+      h('div', { class: 'people-dir-left' },
         h('label', { class: 'people-dir-search' }, icon('search'), searchInput),
-        dirTab !== 'named'
+        unnamedCount > 0
+          ? h('button', {
+            type: 'button',
+            class: `people-dir-identify-btn${showUnidentified ? ' is-active' : ''}`,
+            'aria-pressed': String(showUnidentified),
+            onclick: () => {
+              if (showUnidentified) {
+                dirTab = 'named';
+                dirSort = 'alpha';
+              } else {
+                dirTab = 'unnamed';
+                dirSort = 'count';
+              }
+              renderList();
+            },
+          },
+          icon(showUnidentified ? 'contacts' : 'person_search'),
+          h('span', {}, showUnidentified
+            ? `Torna alla rubrica (${formatNumber(namedCount)})`
+            : `Persone da identificare (${formatNumber(unnamedCount)})`))
+          : null),
+      h('div', { class: 'people-dir-right' },
+        showUnidentified
           ? h('button', {
             type: 'button',
             class: `people-dir-chip${dirOnlyFrequent ? ' is-active' : ''}`,
@@ -1565,7 +1574,7 @@ export async function mount(root, { navigate, query = {}, signal } = {}) {
       bodyNode = grid;
     }
 
-    contentSlot.replaceChildren(...[header, toolbar, dirControls, alphaBar, suggestionsBox, bodyNode, floatBar].filter(Boolean));
+    contentSlot.replaceChildren(...[header, toolbar, dirControls, alphaBar, showUnidentified ? suggestionsBox : null, bodyNode, floatBar].filter(Boolean));
   }
 
   function renderCurrent() {

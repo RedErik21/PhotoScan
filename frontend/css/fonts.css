@@ -18,9 +18,18 @@
   src: url('../vendor/fonts/playwrite-us-trad.woff2') format('woff2');
   unicode-range: U+50, U+53, U+61, U+63, U+68, U+6E-6F, U+74;
 }
+md-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; font-size: 24px;
-  line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap;
+  line-height: 1; letter-spacing: normal; text-transform: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1em; height: 1em; white-space: nowrap;
   word-wrap: normal; direction: ltr; -webkit-font-smoothing: antialiased;
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }

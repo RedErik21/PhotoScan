@@ -345,14 +345,18 @@
 .shell-floating-help {
   display: none;
   position: fixed;
-  top: 14px;
-  right: 20px;
+  top: 18px;
+  right: 24px;
   z-index: var(--z-raised);
+  width: 40px;
+  height: 40px;
   border-radius: var(--shape-full);
-  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 92%, transparent);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 94%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: var(--elev-1);
   --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
+  --md-icon-button-icon-size: 22px;
 }
 .app-shell:not([data-size="compact"])[data-view-title]:not([data-route="home"]):not([data-route="gallery"]):not([data-route="albums"]):not([data-route="places"]) .shell-floating-help {
   display: inline-flex;

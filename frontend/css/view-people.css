@@ -1250,3 +1250,51 @@
   gap: 2px;
   flex: none;
 }
+
+/* Centratura pixel-perfect icone e pulsante Persone da identificare */
+.people-dir-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.people-dir-identify-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 var(--sp-4);
+  border-radius: var(--shape-full);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-high, var(--md-sys-color-surface-container));
+  color: var(--md-sys-color-on-surface);
+  font: 500 0.875rem/1 var(--md-ref-typeface-plain);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-short) var(--motion-standard),
+              color var(--dur-short) var(--motion-standard);
+}
+
+.people-dir-identify-btn:hover {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: transparent;
+}
+
+.people-dir-identify-btn.is-active {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  border-color: transparent;
+}
+
+.people-dir-identify-btn md-icon,
+.people-dir-search md-icon,
+.people-dir-chip md-icon,
+.people-dir-view-btn md-icon {
+  --md-icon-size: 18px;
+}
+
+.people-dir-row__check md-icon {
+  --md-icon-size: 16px;
+}
