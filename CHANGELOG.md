@@ -4,6 +4,12 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.34
+
+Fix collegamento stato archivio nella barra laterale.
+
+- **Barra laterale (`48.205 elementi · Analizzato`):** cliccando sul riquadro stato in fondo alla sidebar si apre sempre la pagina **Analisi** (`#/cleanup?tab=index`), anche quando ci sono file illeggibili (che restano accessibili dal pulsante «Vedi» in Home e da `/broken`).
+
 ## 0.1.33
 
 Ricerca più precisa e ibrida (AI visiva `float32` + nomi persone, album, cartelle e file).

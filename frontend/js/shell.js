@@ -283,10 +283,6 @@ function renderSideStatus() {
       : c.totale ? `${formatNumber(c.totale - c.indicizzati - errors)} da analizzare` : 'Scegli una cartella';
     frac = c.totale ? (c.indicizzati + errors) / c.totale : 0;
     tone = done ? 'is-done' : 'is-todo';
-    if (done && errors > 0) {
-      href = '#/broken';
-      ariaTarget = 'Apri i file illeggibili';
-    }
   } else {
     title = 'Archivio';
     sub = 'Caricamento…';
