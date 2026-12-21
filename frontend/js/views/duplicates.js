@@ -1,6 +1,7 @@
 // Revisione dei duplicati: gruppi di foto identiche o quasi uguali, con la scelta dell'originale da tenere.
 // PhotoScan non cancella mai nulla: scegliere un originale riassegna solo i ruoli nel piano (cartelle _Duplicati).
 import { api, ApiError, fileUrl, onEvent } from '../api.js';
+import { store } from '../store.js';
 import { h, icon } from '../ui/el.js';
 import { showSnackbar } from '../ui/snackbar.js';
 import { skeletonCard } from '../ui/skeleton.js';
@@ -157,6 +158,7 @@ export async function mount(root, { query = {}, signal } = {}) {
     "Con l'opzione «salta i duplicati» l'originale non si può cambiare.");
 
   const reviewBox = h('div', { class: 'dup-review', 'aria-live': 'polite' });
+  const staleBanner = h('div', { class: 'callout callout--warn', hidden: true, role: 'status' });
   const bulkBtn = h('md-text-button', { class: 'dup-bulk', onclick: () => keepLargestAll() },
     icon('done_all', { slot: 'icon' }), 'Tieni la migliore in tutti');
   const bulkWrap = h('div', { class: 'dup-bulk-wrap' }, bulkBtn);
@@ -178,6 +180,7 @@ export async function mount(root, { query = {}, signal } = {}) {
   const focusStage = h('section', { class: 'dup-focus-stage', hidden: true, 'aria-live': 'polite' });
   const viewEl = h('div', { class: 'view dup-view', 'data-density': state.density },
     header,
+    staleBanner,
     skipNote,
     actionBar,
     focusStage,
@@ -1301,6 +1304,67 @@ export async function mount(root, { query = {}, signal } = {}) {
   observer.observe(sentinel);
   document.addEventListener('keydown', onKey, { signal });
 
+  let planBusy = false;
+
+  function renderStaleBanner(st = store.get('status', null)) {
+    const missing = Number(st?.plan?.missing || 0);
+    const hasEmbedded = Number(st?.counts?.indicizzati || 0) > 0;
+    const needsBuild = hasEmbedded && (st?.plan?.built === false || missing > 0);
+    if (!needsBuild && !planBusy) {
+      staleBanner.hidden = true;
+      staleBanner.replaceChildren();
+      return;
+    }
+    staleBanner.hidden = false;
+    const msg = planBusy
+      ? 'Aggiornamento dei gruppi di duplicati in corso…'
+      : missing > 0
+        ? `Ci sono ${formatNumber(missing)} foto analizzate non ancora incluse nei duplicati: ricalcola per aggiornare l’elenco.`
+        : 'L’elenco dei duplicati non è ancora stato calcolato per le foto analizzate.';
+    staleBanner.replaceChildren(
+      icon('refresh', { class: 'callout__icon' }),
+      h('div', { style: 'flex:1;min-width:200px' },
+        h('p', { class: 'callout__title' }, planBusy ? 'Ricalcolo in corso…' : 'Elenco duplicati da aggiornare'),
+        h('p', { class: 'callout__text' }, msg)),
+      h('md-filled-tonal-button', {
+        disabled: planBusy,
+        onclick: async () => {
+          planBusy = true;
+          renderStaleBanner(st);
+          try {
+            await api.post('/plan/rebuild', {});
+          } catch (e) {
+            planBusy = false;
+            renderStaleBanner(st);
+            showSnackbar(errMsg(e), { error: true });
+          }
+        },
+      }, planBusy ? 'Ricalcolo…' : 'Ricalcola ora'));
+  }
+
+  const unsubStatus = store.subscribe('status', (st) => { if (state.alive) renderStaleBanner(st); });
+  const unsubPlanJob = onEvent('job', async (job) => {
+    if (!state.alive || !job || job.name !== 'piano') return;
+    if (job.state === 'running') {
+      planBusy = true;
+      renderStaleBanner();
+      return;
+    }
+    if (planBusy) {
+      planBusy = false;
+      try {
+        const st = await api.get('/status', null, signal);
+        if (state.alive) store.set('status', st);
+      } catch { /* ignora */ }
+      if (state.alive) {
+        renderStaleBanner();
+        reset();
+        refreshSummary();
+      }
+    }
+  });
+  renderStaleBanner();
+
   const unsubTrashJob = onEvent('job', onTrashJobUpdate);
   api.get('/jobs', null, signal).then((list) => {
     const running = (list || []).find((j) => j.name === 'duplicati_cestino' && j.state === 'running');
@@ -1315,6 +1379,8 @@ export async function mount(root, { query = {}, signal } = {}) {
     state.alive = false;
     state.gen++;
     state.overlay?.close();
+    unsubStatus();
+    unsubPlanJob();
     unsubTrashJob();
     observer.disconnect();
     document.removeEventListener('keydown', onKey);

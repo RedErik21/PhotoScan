@@ -92,6 +92,20 @@ def cmd_index(args, cfg):
                 fail("index_failed", f"riconoscimento volti: {type(e).__name__}: {e}")
         else:
             print(f"enable_faces=true ma riconoscimento volti non disponibile ({reason}): saltato")
+    missing_plan = conn.execute(
+        "SELECT COUNT(*) FROM files f WHERE f.status='embedded' "
+        "AND NOT EXISTS (SELECT 1 FROM plan p WHERE p.file_id=f.id)"
+    ).fetchone()[0]
+    if missing_plan:
+        try:
+            from . import organizer
+            from .embedder import Embedder
+
+            emb = Embedder(cfg, device="cpu") if _needs_model(conn, cfg) else None
+            print(f"aggiorno piano e duplicati ({missing_plan} nuovi file)...", flush=True)
+            organizer.build_plan(conn, cfg, embedder=emb, progress=prog)
+        except Exception:  # noqa: BLE001 - l'indicizzazione e' gia' salva; il piano si puo' ricalcolare dalla UI
+            logging.getLogger("fotoscan").exception("aggiornamento automatico del piano non riuscito")
     dbm.set_meta(conn, "progress", "completato|1|1|%d" % time.time())
     print("indicizzazione completata:", dbm.stats(conn))
 

@@ -677,6 +677,44 @@ def _set_titlebar_theme(window, dark: bool) -> None:
         pass
 
 
+_WINDOW_ICONS: list[int] = []  # mantiene vivi gli HICON passati a WM_SETICON
+
+
+def _set_window_icon(hwnd: int) -> None:
+    """Imposta l'icona di PhotoScan nella barra delle applicazioni e in Alt+Tab (pywebview su Windows ignora icon=)."""
+    if sys.platform != "win32" or not hwnd or not APP_ICON.is_file():
+        return
+    try:
+        from ctypes import wintypes
+
+        u32 = ctypes.windll.user32
+        u32.LoadImageW.argtypes = [
+            wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT,
+            ctypes.c_int, ctypes.c_int, wintypes.UINT,
+        ]
+        u32.LoadImageW.restype = wintypes.HANDLE
+        u32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        u32.SendMessageW.restype = ctypes.c_ssize_t
+
+        IMAGE_ICON = 1
+        LR_LOADFROMFILE = 0x0010
+        LR_DEFAULTSIZE = 0x0040
+        WM_SETICON = 0x0080
+        ICON_SMALL, ICON_BIG = 0, 1
+        ico = str(APP_ICON)
+
+        h_big = u32.LoadImageW(None, ico, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
+        h_small = u32.LoadImageW(None, ico, IMAGE_ICON, 16, 16, LR_LOADFROMFILE)
+        if h_big:
+            _WINDOW_ICONS.append(int(h_big))
+            u32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, h_big)
+        if h_small:
+            _WINDOW_ICONS.append(int(h_small))
+            u32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, h_small)
+    except Exception:
+        pass
+
+
 def _set_window_identity(window) -> None:
     """Imposta nome e icona di PhotoScan sul menu tasto destro della barra delle applicazioni (anche da python.exe)."""
     if sys.platform != "win32":
@@ -685,6 +723,7 @@ def _set_window_identity(window) -> None:
         hwnd = _window_hwnd(window)
         if not hwnd:
             return
+        _set_window_icon(hwnd)
         import uuid
 
         class GUID(ctypes.Structure):
@@ -731,11 +770,12 @@ def _set_window_identity(window) -> None:
         try:
             fmt_aumid = GUID.from_str("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}")
             relaunch_cmd = f'"{sys.executable}"' if FROZEN else f'"{sys.executable}" -m fotoscan.desktop'
+            relaunch_icon = f"{sys.executable},0" if FROZEN else f"{APP_ICON},0"
             props = [
                 (5, APP_USER_MODEL_ID),         # PKEY_AppUserModel_ID
                 (2, relaunch_cmd),              # PKEY_AppUserModel_RelaunchCommand
                 (4, APP_NAME),                  # PKEY_AppUserModel_RelaunchDisplayNameResource
-                (3, f"{APP_ICON},0"),           # PKEY_AppUserModel_RelaunchIconResource
+                (3, relaunch_icon),             # PKEY_AppUserModel_RelaunchIconResource
             ]
             for pid, text_val in props:
                 pk = PROPERTYKEY(fmt_aumid, pid)

@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.19
+
+Icona barra delle applicazioni su Windows e aggiornamento automatico di piano e duplicati.
+
+- Windows: impostata l'icona di PhotoScan direttamente sulla finestra (`WM_SETICON` e `AppUserModel`) così nella barra delle applicazioni e in `Alt+Tab` compare l'icona corretta invece del foglio bianco.
+- Analisi: al termine dell'indicizzazione, se ci sono nuove foto analizzate non ancora nel piano, PhotoScan ricalcola automaticamente piano e duplicati.
+- Duplicati: aggiunto un avviso in alto con pulsante **«Ricalcola ora»** quando ci sono foto analizzate non ancora incluse nell'elenco.
+
 ## 0.1.18
 
 Installer multilingua e rifinitura grafica di Avanzate e NAS.
