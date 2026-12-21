@@ -4,6 +4,13 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.31
+
+Restyling visivo della pagina **Cerca**.
+
+- **Layout arioso a tutta larghezza:** rimosso il limite stretto di `760px`, con le card *Idee di ricerca* e *Ricerche recenti* disposte in griglia a 2 colonne su schermi ampi.
+- **Filtri Anno e Persona in stile pill M3:** stilizzati con icone integrate (`calendar_today`, `face`), bordi arrotondati e focus coordinato con la barra di ricerca Spotlight.
+
 ## 0.1.30
 
 Animazioni più fluide e caricamento istantaneo nella Rubrica Persone e in Organizza.

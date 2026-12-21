@@ -35,7 +35,10 @@
 .search-view > .search-banner,
 .search-view > .search-initial {
   width: 100%;
-  max-width: 760px;
+}
+
+.search-view > .search-field-wrap {
+  max-width: 920px;
   margin-inline: auto;
 }
 
@@ -184,12 +187,55 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: var(--sp-3);
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--shape-lg);
-  background: var(--md-sys-color-surface-container);
+  background: var(--fs-card, var(--md-sys-color-surface-container));
   border: 1px solid var(--md-sys-color-outline-variant);
+}
+.search-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.search-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--shape-full);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface-variant);
+  transition: border-color var(--dur-short) var(--motion-standard);
+}
+.search-filter-pill:focus-within {
+  border-color: var(--md-sys-color-primary);
+}
+.search-filter-pill md-icon {
+  --md-icon-size: 17px;
+}
+.search-filter-input,
+.search-filter-select {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: 400 0.875rem/1.2 var(--md-ref-typeface-plain);
+}
+.search-filter-input {
+  width: 112px;
+}
+.search-filter-select {
+  max-width: 180px;
+  cursor: pointer;
+}
+.search-filter-select option {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
 }
 .search-filter-card__label {
   color: var(--md-sys-color-on-surface-variant);
@@ -201,19 +247,19 @@
 .search-banner md-linear-progress { flex: 0 0 96px; }
 .search-banner p { margin: 0; }
 
-/* ---------- Suggerimenti e recenti in card morbide ---------- */
+/* ---------- Suggerimenti e recenti in card morbide a 2 colonne ---------- */
 .search-initial {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  align-items: start;
   gap: var(--sp-4);
 }
 .search-initial[hidden] { display: none; }
 
 .search-card {
-  padding: var(--sp-4) var(--sp-5);
+  padding: var(--sp-5);
   border-radius: var(--shape-lg);
-  background: var(--md-sys-color-surface-container-low);
+  background: var(--fs-card, var(--md-sys-color-surface-container-low));
   border: 1px solid var(--md-sys-color-outline-variant);
 }
 .search-group { display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -233,8 +279,6 @@
   flex-direction: column;
   gap: var(--sp-2);
   width: 100%;
-  max-width: var(--content-max);
-  margin-inline: auto;
 }
 .search-summary {
   margin: 0;

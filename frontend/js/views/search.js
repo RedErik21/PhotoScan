@@ -129,8 +129,8 @@ export async function mount(root, ctx) {
 
   const yearInput = h('input', {
     type: 'number', min: 1900, max: 2100, placeholder: 'Anno (es. 2024)',
+    class: 'search-filter-input',
     'aria-label': 'Filtra per anno',
-    style: { width: '130px', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--md-sys-color-outline-variant)', background: 'transparent', color: 'inherit' },
     onchange: () => {
       const v = yearInput.value.trim();
       yearFilter = /^\d{4}$/.test(v) ? v : '';
@@ -141,8 +141,8 @@ export async function mount(root, ctx) {
   });
 
   const personSelect = h('select', {
+    class: 'search-filter-select',
     'aria-label': 'Filtra per persona',
-    style: { maxWidth: '180px', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--md-sys-color-outline-variant)', background: 'var(--md-sys-color-surface)', color: 'inherit' },
     onchange: () => {
       personFilter = personSelect.value;
       syncFilterButton();
@@ -161,10 +161,12 @@ export async function mount(root, ctx) {
   const filterDrawer = h('div', { id: 'search-filter-drawer', class: 'search-filter-drawer', 'aria-hidden': 'true' },
     h('div', { class: 'search-filter-drawer__inner' },
       h('div', { class: 'search-filter-card' },
-        h('span', { class: 'search-filter-card__label md-typescale-label-medium' }, 'Mostra'),
-        chips,
-        yearInput,
-        personSelect)));
+        h('div', { class: 'search-filter-group' },
+          h('span', { class: 'search-filter-card__label md-typescale-label-medium' }, 'Mostra'),
+          chips),
+        h('div', { class: 'search-filter-group' },
+          h('label', { class: 'search-filter-pill' }, icon('calendar_today'), yearInput),
+          h('label', { class: 'search-filter-pill' }, icon('face'), personSelect)))));
 
   function syncFilterButton() {
     const active = !!kind || !!yearFilter || !!personFilter;
