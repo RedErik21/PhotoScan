@@ -4,6 +4,13 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.33
+
+Ricerca più precisa e ibrida (AI visiva `float32` + nomi persone, album, cartelle e file).
+
+- **Massima precisione `float32` per le query di ricerca:** disattivata la quantizzazione `INT8` sull'encoder testuale della ricerca (`quantize=False`), eliminando lo scarto sui punteggi SigLIP 2 mantenendo risposte istantanee.
+- **Ricerca ibrida (AI + metadati):** cercare un nome di persona, un album, una cartella o un nome file ora trova subito anche le corrispondenze testuali nel catalogo oltre a quelle visive dell'IA.
+
 ## 0.1.32
 
 Fix definitivo dell'icona di PhotoScan nella barra delle applicazioni di Windows 11.

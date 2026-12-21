@@ -103,7 +103,7 @@ def _load_worker(cfg) -> None:
     _lower_thread_priority()
     t0 = time.perf_counter()
     try:
-        emb = Embedder(cfg, device="cpu")  # CPU: non contende la GPU con l'indicizzazione
+        emb = Embedder(cfg, device="cpu", quantize=False)  # CPU float32: massima precisione per le query testo, non contende la GPU
         with _lock:
             _emb = emb
             _load_seconds = round(time.perf_counter() - t0, 1)
@@ -275,6 +275,27 @@ def _hashes_for(conn, ids: np.ndarray) -> list:
         return _hash_cache[1]
 
 
+def _metadata_match_ids(conn, text: str) -> set[int]:
+    """File che corrispondono testualmente a `text` per nome file, cartella, album o nome persona."""
+    q = text.strip()
+    if len(q) < 2:
+        return set()
+    like = f"%{q}%"
+    hits: set[int] = set()
+    for sql in (
+        "SELECT id FROM files WHERE name LIKE ? COLLATE NOCASE OR path LIKE ? COLLATE NOCASE",
+        "SELECT DISTINCT ai.file_id FROM album_items ai JOIN albums a ON a.id=ai.album_id WHERE a.name LIKE ? COLLATE NOCASE",
+        "SELECT DISTINCT f.file_id FROM faces f JOIN people p ON p.id=f.person_id WHERE p.name LIKE ? COLLATE NOCASE",
+    ):
+        try:
+            params = (like, like) if sql.count("?") == 2 else (like,)
+            for r in conn.execute(sql, params):
+                hits.add(int(r[0]))
+        except Exception:  # noqa: BLE001 - tabelle opzionali (es. faces/albums vuote o assenti in test)
+            continue
+    return hits
+
+
 @router.get("/search")
 def search(
     q: str = Query(""),
@@ -306,9 +327,14 @@ def search(
     if not mask.any():
         return {"total": 0, "items": []}
     thr = search_thresholds()
+    meta_ids = _metadata_match_ids(conn, text)
+    if meta_ids:
+        meta_mask = mask & np.isin(ids, np.fromiter(meta_ids, dtype=np.int64, count=len(meta_ids)))
+        if meta_mask.any():
+            scores = np.where(meta_mask, np.maximum(scores, thr["level_ok"] + 0.05), scores)
     best = float(np.max(np.where(mask, scores, -np.inf)))
     # Nessun match: il migliore e' sotto la soglia assoluta, oppure non si stacca dal resto dell'archivio.
-    if best < thr["min_match"] or best - float(scores.mean()) < thr["min_gap"]:
+    if best < thr["min_match"] or (not meta_ids and best - float(scores.mean()) < thr["min_gap"]):
         return {"total": 0, "items": []}
     # Ordine completo dei candidati, senza copie identiche (stesso hash): resta la prima, la migliore.
     cand = np.flatnonzero(mask & (scores >= thr["min_match"]))

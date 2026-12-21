@@ -96,7 +96,8 @@ def _onnx_providers(device: str) -> list[str]:
 
 class Embedder:
     def __init__(self, cfg: Config, device: str | None = None,
-                 progress: Callable[[str, int, int], None] | None = None):
+                 progress: Callable[[str, int, int], None] | None = None,
+                 quantize: bool | None = None):
         os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
         import torch
         from transformers import AutoConfig, AutoModel, AutoProcessor, AutoTokenizer
@@ -179,7 +180,8 @@ class Embedder:
                 torch.set_num_interop_threads(1)
             except Exception:  # noqa: BLE001 - gia' impostato in questo processo
                 pass
-            if getattr(cfg, "cpu_fast", True):
+            use_q = getattr(cfg, "cpu_fast", True) if quantize is None else bool(quantize)
+            if use_q:
                 try:
                     q_mod = getattr(torch, "ao", None) and getattr(torch.ao, "quantization", None)
                     q_fn = getattr(q_mod, "quantize_dynamic", None) or getattr(getattr(torch, "quantization", None), "quantize_dynamic", None)
