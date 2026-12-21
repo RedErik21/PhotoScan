@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.27
+
+Rifiniture UI in Galleria, Aiuto e Libera spazio.
+
+- **Galleria (Foto e video) senza vibrazioni su hover:** rimosso il `scale(1.02)` sulle miniature al passaggio del mouse che causava vibrazioni sub-pixel sulle foto adiacenti su Windows/HiDPI, mantenendo lo state layer M3 pulito.
+- **Pagina Aiuto sistemata:** corretta la card «Sostieni lo sviluppo» (`flex-direction: row`, eliminato lo spazio vuoto verticale) e risolto il taglio/overflow orizzontale della scheda «Identico o quasi uguale?».
+- **Etichette aggiornate:** «Torna a Organizza» → **«Torna a Libera spazio»** e «Apri Organizza» → **«Apri Libera spazio»**.
+
 ## 0.1.26
 
 Fix definitivo dell'icona di PhotoScan nella barra delle applicazioni di Windows 11.

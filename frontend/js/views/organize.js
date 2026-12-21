@@ -243,7 +243,7 @@ export async function mount(root, ctx) {
       : (FOCUS_TITLES[f.cat || f.kind] || 'Organizza');
 
     const topbar = h('div', { class: 'org-focus-bar' },
-      h('md-text-button', { onclick: () => goHome() }, icon('arrow_back', { slot: 'icon' }), 'Torna a Organizza'),
+      h('md-text-button', { onclick: () => goHome() }, icon('arrow_back', { slot: 'icon' }), 'Torna a Libera spazio'),
       h('h1', { class: 'org-focus-bar__title md-typescale-title-large' }, title));
 
     const bodyHost = h('div', { class: 'org-body' }, skeletonCard());

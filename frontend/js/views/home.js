@@ -362,7 +362,7 @@ export async function mount(root, { navigate, signal }) {
             h('h2', { class: 'section-title' }, 'Organizza il tuo archivio'),
             h('p', { class: 'home-section-sub' }, summary)),
           h('md-filled-tonal-button', { onclick: () => navigate('/cleanup', next.id === 'index' ? { tab: 'index' } : undefined) },
-            doneCount === steps.length ? 'Apri Organizza' : `Continua: ${next.label}`,
+            doneCount === steps.length ? 'Apri Libera spazio' : `Continua: ${next.label}`,
             icon('arrow_forward', { slot: 'icon' }))),
         h('div', { class: 'home-org-pills' }, steps.map((st, idx) =>
           h('a', { class: `home-org-pill home-org-pill--${st.state}${st === next ? ' is-next' : ''}`, href: st.id === 'index' ? '#/cleanup?tab=index' : '#/cleanup' },
