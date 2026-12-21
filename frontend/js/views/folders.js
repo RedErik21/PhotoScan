@@ -6,7 +6,13 @@ import { confirmDialog } from '../ui/dialog.js';
 import { showSnackbar } from '../ui/snackbar.js';
 import { formatBytes, formatNumber, plural } from '../ui/format.js';
 import { skeletonCard } from '../ui/skeleton.js';
-import { errorState } from '../ui/empty-state.js';
+import { emptyState, errorState } from '../ui/empty-state.js';
+
+const CSS_URL = new URL('../../css/view-folders.css', import.meta.url).href;
+function loadCss() {
+  if (document.querySelector('link[data-view-css="folders"]')) return;
+  document.head.append(h('link', { rel: 'stylesheet', href: CSS_URL, dataset: { viewCss: 'folders' } }));
+}
 
 function firstLeafFolder(nodes) {
   if (!Array.isArray(nodes)) return null;
@@ -20,6 +26,7 @@ function firstLeafFolder(nodes) {
 }
 
 export async function mount(root, ctx) {
+  loadCss();
   let alive = true;
   let preview = null;
   let tree = null;
@@ -31,7 +38,7 @@ export async function mount(root, ctx) {
   let job = null;
   let busy = false;
 
-  const host = h('div', { class: 'view', style: { maxWidth: '1160px', marginInline: 'auto' } });
+  const host = h('div', { class: 'view folders-view' });
   root.replaceChildren(host);
 
   async function selectFolder(folderName) {
@@ -41,7 +48,7 @@ export async function mount(root, ctx) {
     const my = ++folderSeq;
     render();
     try {
-      const res = await api.get('/plan/folder', { name: folderName, limit: 24, offset: 0 }, ctx.signal);
+      const res = await api.get('/plan/folder', { name: folderName, limit: 30, offset: 0 }, ctx.signal);
       if (!alive || my !== folderSeq) return;
       folderItems = res;
     } catch {
@@ -92,7 +99,7 @@ export async function mount(root, ctx) {
   }
 
   async function setLinkMode(linkMode) {
-    if (busy) return;
+    if (busy || preview?.link_mode === linkMode) return;
     busy = true;
     render();
     try {
@@ -147,179 +154,166 @@ export async function mount(root, ctx) {
 
   function renderTreeNodes(nodes, depth = 0) {
     if (!Array.isArray(nodes) || !nodes.length) return [];
-    return nodes.slice(0, depth === 0 ? 50 : 30).map((n) => {
+    const out = [];
+    for (const n of nodes.slice(0, depth === 0 ? 60 : 35)) {
       const hasKids = Array.isArray(n.children) && n.children.length > 0;
-      const active = n.folder && n.folder === selectedFolder;
-      const kids = hasKids ? renderTreeNodes(n.children, depth + 1) : [];
-      const row = h('button', {
+      const active = !!(n.folder && n.folder === selectedFolder);
+      out.push(h('button', {
         type: 'button',
+        class: `folders-tree-row${active ? ' is-active' : ''}`,
+        style: { paddingLeft: `${10 + depth * 16}px` },
         disabled: !n.folder,
         onclick: () => n.folder && selectFolder(n.folder),
-        style: {
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '6px 10px',
-          paddingLeft: `${10 + depth * 16}px`,
-          border: '0',
-          borderRadius: '8px',
-          textAlign: 'left',
-          cursor: n.folder ? 'pointer' : 'default',
-          background: active ? 'var(--md-sys-color-secondary-container)' : 'transparent',
-          color: active ? 'var(--md-sys-color-on-secondary-container)' : 'var(--md-sys-color-on-surface)',
-        },
       },
       icon(hasKids ? 'folder' : 'folder_open'),
-      h('span', { class: 'md-typescale-body-medium', style: { flex: '1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, n.name),
-      h('span', { class: 'muted md-typescale-body-small', style: { flexShrink: '0' } }, formatNumber(n.count)));
-      return h('div', {}, row, ...kids);
-    });
+      h('span', { class: 'folders-tree-name' }, n.name),
+      h('span', { class: 'folders-tree-count' }, formatNumber(n.count))));
+      if (hasKids) out.push(...renderTreeNodes(n.children, depth + 1));
+    }
+    return out;
   }
 
   function renderPhotoPreview() {
     if (!selectedFolder) {
-      return h('p', { class: 'muted md-typescale-body-medium' }, 'Seleziona una cartella a sinistra per vedere l’anteprima delle foto.');
-    }
-    if (folderLoading) {
-      return h('div', { style: { display: 'grid', gap: '8px' } },
-        h('md-linear-progress', { indeterminate: true }),
-        h('p', { class: 'muted md-typescale-body-small' }, 'Caricamento anteprima…'));
+      return h('div', { class: 'folders-preview-body' },
+        h('p', { class: 'muted md-typescale-body-medium' }, 'Seleziona una cartella a sinistra per vedere l’anteprima delle foto.'));
     }
     const items = folderItems?.items || [];
     const total = folderItems?.total || 0;
-    return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } },
-      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px' } },
-        h('strong', { class: 'md-typescale-title-small' }, selectedFolder),
-        h('span', { class: 'muted md-typescale-body-small' }, plural(total, 'file', 'file'))),
-      items.length
-        ? h('div', {
-          style: {
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))',
-            gap: '8px',
+    const head = h('div', { class: 'folders-pane-head' },
+      h('h3', { class: 'folders-pane-title', title: selectedFolder }, selectedFolder),
+      h('span', { class: 'folders-tree-count' }, plural(total, 'file', 'file')));
+
+    if (folderLoading) {
+      return h('div', { class: 'folders-preview-pane' },
+        head,
+        h('div', { class: 'folders-preview-body' },
+          h('md-linear-progress', { indeterminate: true }),
+          h('p', { class: 'muted md-typescale-body-small' }, 'Caricamento anteprima…')));
+    }
+
+    return h('div', { class: 'folders-preview-pane' },
+      head,
+      h('div', { class: 'folders-preview-body' },
+        items.length
+          ? h('div', { class: 'folders-photo-grid' }, ...items.map((f) => h('div', {
+            class: 'folders-photo-tile',
+            title: f.name,
           },
-        }, ...items.map((f) => h('div', {
-          title: f.name,
-          style: {
-            aspectRatio: '1',
-            borderRadius: '8px',
-            overflow: 'hidden',
-            background: 'var(--md-sys-color-surface-container-high)',
-            position: 'relative',
-          },
-        },
-        h('img', {
-          src: `/api/files/${f.id}/thumb?size=160`,
-          alt: f.name,
-          loading: 'lazy',
-          style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' },
-        }),
-        f.kind === 'video'
-          ? h('span', {
-            style: {
-              position: 'absolute', right: '4px', bottom: '4px',
-              background: 'rgba(0,0,0,0.65)', color: '#fff',
-              borderRadius: '4px', padding: '1px 4px', fontSize: '11px',
-            },
-          }, 'VIDEO')
-          : null)))
-        : h('p', { class: 'muted md-typescale-body-small' }, 'Nessuna anteprima disponibile per questa cartella.'),
-      total > items.length
-        ? h('p', { class: 'muted md-typescale-body-small', style: { margin: 0 } },
-          `Mostrati i primi ${formatNumber(items.length)} di ${formatNumber(total)} file.`)
-        : null);
+          h('img', {
+            src: `/api/files/${f.id}/thumb?size=160`,
+            alt: f.name,
+            loading: 'lazy',
+          }),
+          f.kind === 'video' ? h('span', { class: 'folders-video-badge' }, 'VIDEO') : null)))
+          : h('p', { class: 'muted md-typescale-body-small' }, 'Nessuna anteprima disponibile per questa cartella.'),
+        total > items.length
+          ? h('p', { class: 'muted md-typescale-body-small', style: { margin: 0 } },
+            `Mostrati i primi ${formatNumber(items.length)} di ${formatNumber(total)} file.`)
+          : null));
   }
 
   function render() {
     if (!alive) return;
-    const header = h('header', { class: 'view-header' },
-      h('div', { class: 'view-header-main' },
+    const subtitle = preview?.ok
+      ? `${formatNumber(preview.folders)} cartelle · ${formatNumber(preview.total)} file · Spazio extra: ${formatBytes(preview.extra_bytes)} (liberi: ${formatBytes(preview.free_bytes)})`
+      : 'Anteprima delle cartelle ordinate per anno, mese ed evento.';
+
+    const header = h('header', { class: 'view-header folders-head' },
+      h('div', { class: 'folders-head__copy' },
         h('h1', { class: 'view-title' }, 'Organizza'),
-        h('p', { class: 'view-subtitle' },
-          'Anteprima delle cartelle proposte per anno, mese ed evento. Usa il tasto ? in alto per la guida completa.')));
+        h('p', { class: 'folders-head__sub md-typescale-body-medium' }, subtitle)),
+      h('div', { class: 'folders-head__actions' },
+        h('md-outlined-button', { disabled: busy || job?.state === 'running', onclick: () => rebuildPlan() },
+          icon('refresh', { slot: 'icon' }), 'Ricalcola piano'),
+        h('md-filled-button', {
+          disabled: busy || !preview?.ok || !preview?.total || job?.state === 'running',
+          onclick: () => applyPlan(),
+        }, icon('create_new_folder', { slot: 'icon' }), 'Crea cartelle ordinate')));
 
     if (!preview && !tree) {
-      host.replaceChildren(header, skeletonCard({ lines: 4 }), skeletonCard({ lines: 4 }));
+      host.replaceChildren(header, skeletonCard({ lines: 3 }), skeletonCard({ lines: 5 }));
       return;
     }
 
     const destInput = h('md-outlined-text-field', {
+      class: 'folders-dest-input',
       label: 'Cartella di destinazione',
       value: preview?.output_dir || suggest?.path || '',
-      style: { flex: '1', minWidth: '240px' },
     });
-    const suggestBtn = suggest?.path ? h('md-text-button', {
-      disabled: busy,
-      onclick: () => { destInput.value = suggest.path; setDestination(suggest.path); },
-    }, icon('auto_fix_high', { slot: 'icon' }), 'Suggerisci stesso disco') : null;
 
-    const controlsCard = h('section', { class: 'card', style: { padding: '20px', marginBottom: '16px', display: 'grid', gap: '12px' } },
-      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' } },
-        ...[
+    const showSuggest = suggest?.path && suggest.path !== preview?.output_dir;
+    const isCopy = preview?.link_mode === 'copy';
+
+    const configBar = h('section', { class: 'folders-config' },
+      h('div', { class: 'folders-field-group' },
+        h('span', { class: 'folders-field-label' }, 'Cartella di destinazione'),
+        h('div', { class: 'folders-dest-row' },
           destInput,
           h('md-filled-tonal-button', { disabled: busy, onclick: () => setDestination(destInput.value) },
             icon('save', { slot: 'icon' }), 'Salva destinazione'),
-          suggestBtn,
-        ].filter(Boolean)),
-      h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' } },
-        h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' } },
-          h('span', { class: 'muted md-typescale-body-small' }, 'Modalità:'),
-          h('md-outlined-button', {
+          showSuggest
+            ? h('md-text-button', {
+              disabled: busy,
+              onclick: () => { destInput.value = suggest.path; setDestination(suggest.path); },
+            }, icon('auto_fix_high', { slot: 'icon' }), 'Suggerisci stesso disco')
+            : null)),
+      h('div', { class: 'folders-field-group' },
+        h('span', { class: 'folders-field-label' }, 'Modalità'),
+        h('div', { class: 'folders-mode-seg', role: 'group', 'aria-label': 'Modalità' },
+          h('button', {
+            type: 'button',
+            class: `folders-mode-btn${!isCopy ? ' is-active' : ''}`,
             disabled: busy,
-            style: preview?.link_mode !== 'copy' ? { borderColor: 'var(--md-sys-color-primary)', fontWeight: '600' } : {},
             onclick: () => setLinkMode('hardlink'),
-          }, icon('link', { slot: 'icon' }), 'Collegamenti (0 byte extra)'),
-          h('md-outlined-button', {
+          }, icon('link'), h('span', {}, 'Collegamenti (0 byte extra)')),
+          h('button', {
+            type: 'button',
+            class: `folders-mode-btn${isCopy ? ' is-active' : ''}`,
             disabled: busy,
-            style: preview?.link_mode === 'copy' ? { borderColor: 'var(--md-sys-color-primary)', fontWeight: '600' } : {},
             onclick: () => setLinkMode('copy'),
-          }, icon('file_copy', { slot: 'icon' }), 'Copia fisica'),
-          h('md-text-button', { disabled: busy, onclick: () => rebuildPlan() },
-            icon('refresh', { slot: 'icon' }), 'Ricalcola piano')),
-        preview?.ok
-          ? h('md-filled-button', {
-            disabled: busy || !preview.total || job?.state === 'running',
-            onclick: () => applyPlan(),
-          }, icon('create_new_folder', { slot: 'icon' }), 'Crea cartelle ordinate')
-          : null),
-      preview?.ok
-        ? h('p', { class: 'muted md-typescale-body-small', style: { margin: 0 } },
-          `${formatNumber(preview.folders)} cartelle · ${formatNumber(preview.total)} file · `
-          + `Spazio extra richiesto: ${formatBytes(preview.extra_bytes)} (liberi: ${formatBytes(preview.free_bytes)})`)
-        : (preview && !preview.ok
-          ? h('p', { class: 'muted md-typescale-body-small', style: { margin: 0 } },
-            preview.error || 'Imposta una cartella di destinazione valida per attivare la creazione.')
-          : null),
-      ...(preview?.warnings || []).map((w) =>
-        h('div', { class: 'callout callout--info', style: { margin: 0 } },
-          icon('info'), h('p', { class: 'md-typescale-body-small', style: { margin: 0 } }, w))));
+          }, icon('file_copy'), h('span', {}, 'Copia fisica')))),
+      (preview && !preview.ok) || (preview?.warnings?.length)
+        ? h('div', { class: 'folders-warnings' },
+          preview && !preview.ok
+            ? h('div', { class: 'callout callout--info' },
+              icon('info'),
+              h('p', { class: 'md-typescale-body-small', style: { margin: 0 } },
+                preview.error || 'Imposta una cartella di destinazione valida per attivare la creazione.'))
+            : null,
+          ...(preview?.warnings || []).map((w) =>
+            h('div', { class: 'callout callout--info' },
+              icon('info'), h('p', { class: 'md-typescale-body-small', style: { margin: 0 } }, w))))
+        : null);
 
     const jobBanner = job?.state === 'running'
-      ? h('div', { class: 'callout callout--info', role: 'status', style: { marginBottom: '16px' } },
+      ? h('div', { class: 'callout callout--info', role: 'status' },
           h('md-linear-progress', { value: job.total > 0 ? job.done / job.total : undefined, indeterminate: !job.total }),
           h('p', { class: 'md-typescale-body-medium', style: { margin: 0 } }, job.message || 'Elaborazione in corso…'))
       : null;
 
-    const splitPreview = h('section', { class: 'card', style: { padding: '20px' } },
-      h('h2', { class: 'md-typescale-title-medium', style: { margin: '0 0 12px' } }, 'Anteprima cartelle proposte'),
-      tree?.length
-        ? h('div', {
-          style: {
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '16px',
-            alignItems: 'start',
-          },
-        },
-        h('div', { style: { maxHeight: '460px', overflow: 'auto', paddingRight: '4px', borderRight: '1px solid var(--md-sys-color-outline-variant)' } },
-          ...renderTreeNodes(tree)),
-        h('div', { style: { minWidth: 0 } }, renderPhotoPreview()))
-        : (preview
-          ? h('p', { class: 'muted' }, 'Nessuna cartella nel piano: premi «Ricalcola piano» dopo l’analisi.')
-          : errorState({ title: 'Anteprima non disponibile', onRetry: loadAll })));
+    let workspace;
+    if (tree?.length) {
+      workspace = h('section', { class: 'folders-workspace' },
+        h('div', { class: 'folders-tree-pane' },
+          h('div', { class: 'folders-pane-head' },
+            h('h2', { class: 'folders-pane-title' }, 'Anteprima cartelle proposte'),
+            h('span', { class: 'folders-tree-count' }, formatNumber(preview?.folders || tree.length))),
+          h('div', { class: 'folders-tree-list' }, ...renderTreeNodes(tree))),
+        renderPhotoPreview());
+    } else if (preview) {
+      workspace = emptyState({
+        icon: 'folder_copy',
+        title: 'Nessuna cartella nel piano',
+        message: 'Nessuna cartella nel piano: premi «Ricalcola piano» dopo l’analisi.',
+        actionLabel: 'Ricalcola piano',
+        onAction: () => rebuildPlan(),
+      });
+    } else {
+      workspace = errorState({ title: 'Anteprima non disponibile', onRetry: loadAll });
+    }
 
-    host.replaceChildren(...[header, jobBanner, controlsCard, splitPreview].filter(Boolean));
+    host.replaceChildren(...[header, jobBanner, configBar, workspace].filter(Boolean));
   }
 
   const offJob = onEvent('job', (j) => {

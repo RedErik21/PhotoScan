@@ -342,6 +342,22 @@
   display: none;
 }
 
+.shell-floating-help {
+  display: none;
+  position: fixed;
+  top: 14px;
+  right: 20px;
+  z-index: var(--z-raised);
+  border-radius: var(--shape-full);
+  background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 92%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--elev-1);
+  --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
+}
+.app-shell:not([data-size="compact"])[data-view-title]:not([data-route="home"]):not([data-route="gallery"]):not([data-route="albums"]):not([data-route="places"]) .shell-floating-help {
+  display: inline-flex;
+}
+
 .topbar-actions { display: flex; align-items: center; gap: var(--sp-1); margin-left: auto; flex: none; }
 .app-topbar md-icon-button { --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant); }
 .app-shell:not([data-size="compact"]) .menu-compact-only { display: none; }

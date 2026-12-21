@@ -12,6 +12,8 @@ import logging
 import os
 import sqlite3
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from collections import deque
@@ -39,6 +41,14 @@ log = logging.getLogger("fotoscan")
 
 FACES_MODEL_ID = "buffalo_l:det_10g+w600k_r50"
 BUFFALO_URL = "https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip"
+BUFFALO_URLS = (
+    BUFFALO_URL,
+    "https://huggingface.co/MonsterMMORPG/tools/resolve/main/buffalo_l.zip",
+)
+
+
+class FacesDownloadError(RuntimeError):
+    """Download dei modelli volti non riuscito per errore di rete/DNS (non deve invalidare le foto gia' analizzate)."""
 DET_FILE = "det_10g.onnx"
 REC_FILE = "w600k_r50.onnx"
 MODEL_SHA256: dict[str, str] = {
@@ -197,14 +207,38 @@ def ensure_models(cfg: Config | None = None, progress: Callable[[str], None] | N
     os.close(fd)  # altrimenti su Windows il file resta bloccato e non si riesce a eliminarlo
     tmp_zip = Path(tmp_name)
     try:
-        req = urllib.request.Request(BUFFALO_URL, headers={"User-Agent": "PhotoScan/2.0"})
-        with netguard.download_window("download modelli volti buffalo_l (GitHub)"):
-            with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_zip, "wb") as out:
-                while True:
-                    chunk = resp.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    out.write(chunk)
+        last_err: BaseException | None = None
+        downloaded = False
+        for url_idx, url in enumerate(BUFFALO_URLS):
+            host_label = "GitHub" if "github.com" in url else "Hugging Face"
+            for attempt in range(1, 4):
+                try:
+                    if attempt > 1:
+                        say(f"Nuovo tentativo download modelli volti ({attempt}/3 da {host_label})…")
+                    elif url_idx > 0:
+                        say(f"Provo il server alternativo ({host_label}) per i modelli volti…")
+                    req = urllib.request.Request(url, headers={"User-Agent": "PhotoScan/2.0"})
+                    with netguard.download_window(f"download modelli volti buffalo_l ({host_label})"):
+                        with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_zip, "wb") as out:
+                            while True:
+                                chunk = resp.read(1024 * 1024)
+                                if not chunk:
+                                    break
+                                out.write(chunk)
+                    downloaded = True
+                    break
+                except (urllib.error.URLError, OSError, TimeoutError) as exc:
+                    last_err = exc
+                    log.warning("volti: download da %s fallito (tentativo %d/3): %s", host_label, attempt, exc)
+                    if attempt < 3:
+                        time.sleep(2.0 * attempt)
+            if downloaded:
+                break
+        if not downloaded:
+            raise FacesDownloadError(
+                "Connessione internet non disponibile per scaricare il modulo Volti (~280 MB). "
+                "Le tue foto sono già pronte: riprova dalla pagina Persone quando torni online."
+            ) from last_err
         say("Estraggo e verifico i modelli ONNX…")
         with zipfile.ZipFile(tmp_zip, "r") as zf:
             names = zf.namelist()

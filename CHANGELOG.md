@@ -4,6 +4,15 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.23
+
+Download resiliente dei modelli Volti (retry + mirror), analisi non bloccante, tasto guida `?` su tutte le pagine e fix controllo nuovi file.
+
+- **Volti più affidabili senza bloccare l'analisi:** `ensure_models` esegue ora **3 tentativi automatici** con pausa crescente e **mirror di riserva su Hugging Face** (sempre verificato con SHA-256). Se manca internet o il DNS fallisce, l'analisi delle foto si conclude comunque con successo invece di fallire, mostrando un messaggio chiaro e permettendo di riprovare dalla pagina **Persone**.
+- **Tasto guida `?` visibile su tutte le pagine:** aggiunto il pulsante contestuale `?` in alto a destra anche nelle viste desktop che nascondono la topbar (*Cerca*, *Persone*, *Statistiche*, *Libera spazio*, *Organizza*, *Telefono*, *NAS*, *Impostazioni*, *Aiuto*).
+- **Pagina dedicata «File illeggibili e mancanti» (`/broken`):** cliccando sugli errori di analisi o sui file illeggibili (da Home o dalla barra laterale) si apre ora una vista dedicata con elenco, motivo leggibile, pulsante **«Riprova tutti»** e pulizia sicura dal catalogo, senza aprire erroneamente *Organizza*.
+- **Fix controllo rapido nuovi file:** corretto `/api/index/quick-check` per leggere `cfg.source_dir` senza errori nel log.
+
 ## 0.1.22
 
 Navbar laterale per sezioni, nuova vista **Organizza** con anteprima fotografica, guida contestuale `?` in tutte le pagine, Aiuto completo, traduzioni aggiornate e fix icona taskbar Windows.

@@ -87,6 +87,9 @@ def cmd_index(args, cfg):
             try:
                 faces.detect_faces(conn, cfg=cfg, progress=prog)
                 print("persone riconosciute:", faces.cluster_faces(conn, cfg=cfg))
+            except faces.FacesDownloadError as e:
+                logging.getLogger("fotoscan").warning("volti rimandati (rete non disponibile): %s", e)
+                print(f"avviso volti: {e}")
             except Exception as e:  # noqa: BLE001 - foto e embedding sono gia' a posto: solo i volti falliscono
                 logging.getLogger("fotoscan").exception("riconoscimento volti interrotto")
                 fail("index_failed", f"riconoscimento volti: {type(e).__name__}: {e}")

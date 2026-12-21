@@ -197,7 +197,7 @@ export async function mount(root, { navigate, signal }) {
       return promoCard({
         icon: 'error', title: plural(errors, 'file non leggibile', 'file non leggibili'),
         text: 'Non è stato possibile leggerli: puoi riprovare dalla pagina Analisi.',
-        action: 'Vedi', onAction: () => navigate('/organize', { tab: 'index' }),
+        action: 'Vedi', onAction: () => navigate('/broken'),
       });
     }
     return null;
@@ -361,11 +361,11 @@ export async function mount(root, { navigate, signal }) {
           h('div', {},
             h('h2', { class: 'section-title' }, 'Organizza il tuo archivio'),
             h('p', { class: 'home-section-sub' }, summary)),
-          h('md-filled-tonal-button', { onclick: () => navigate('/organize', { tab: next.id }) },
+          h('md-filled-tonal-button', { onclick: () => navigate('/cleanup', next.id === 'index' ? { tab: 'index' } : undefined) },
             doneCount === steps.length ? 'Apri Organizza' : `Continua: ${next.label}`,
             icon('arrow_forward', { slot: 'icon' }))),
         h('div', { class: 'home-org-pills' }, steps.map((st, idx) =>
-          h('a', { class: `home-org-pill home-org-pill--${st.state}${st === next ? ' is-next' : ''}`, href: `#/organize?tab=${st.id}` },
+          h('a', { class: `home-org-pill home-org-pill--${st.state}${st === next ? ' is-next' : ''}`, href: st.id === 'index' ? '#/cleanup?tab=index' : '#/cleanup' },
             h('span', { class: 'home-org-pill__num' }, st.state === 'done' ? icon('check') : String(idx + 1)),
             h('span', {}, st.label))))));
   }
@@ -443,7 +443,7 @@ export async function mount(root, { navigate, signal }) {
         icon('new_releases'),
         h('p', { class: 'md-typescale-body-medium', style: { flex: '1' } },
           `${plural(qc.new_files, 'nuovo file trovato', 'nuovi file trovati')} nelle cartelle`),
-        h('md-filled-tonal-button', { onclick: () => navigate('/organize', { tab: 'index' }) }, 'Analizza'),
+        h('md-filled-tonal-button', { onclick: () => navigate('/cleanup', { tab: 'index' }) }, 'Analizza'),
         h('md-icon-button', { 'aria-label': 'Chiudi', onclick: () => notice.remove() }, icon('close')));
       actSlot.prepend(notice);
     }).catch(() => {});

@@ -12,7 +12,8 @@ export const routes = [
   { path: '/people',           view: './views/people.js',        title: 'Persone' },
   { path: '/places',           view: './views/places.js',        title: 'Luoghi' },
   { path: '/stats',            view: './views/stats.js',         title: 'Statistiche' },
-  { path: '/index',            view: './views/organize.js',      title: 'Organizza' },
+  { path: '/index',            view: './views/organize.js',      title: 'Libera spazio' },
+  { path: '/broken',           view: './views/broken.js',        title: 'File illeggibili' },
   { path: '/phone',            view: './views/phone.js',         title: 'Importa dal telefono' },
   { path: '/nas',              view: './views/nas.js',           title: 'NAS' },
   { path: '/settings',         view: './views/settings.js',      title: 'Impostazioni' },   // ?tab=general|network|labels|suggested

@@ -642,7 +642,7 @@ def index_quick_check():
     if run is not None:
         return {"new_files": 0, "checked": False, "running": True, "partial": False}
     cfg = deps.get_cfg()
-    roots = [r for r in (cfg.roots or []) if r]
+    roots = [cfg.source_dir] if getattr(cfg, "source_dir", None) else []
     if not roots:
         return {"new_files": 0, "checked": False, "running": False, "partial": False}
 

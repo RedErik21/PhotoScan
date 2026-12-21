@@ -35,6 +35,7 @@ const CLEANUP_PATHS = ['/cleanup', '/index', '/duplicates'];
 
 /** Ritorna l'id di navItems attivo per un path (prefisso piu' lungo). */
 export function activeNavId(path) {
+  if (path === '/broken' || path.startsWith('/broken/')) return 'broken';
   if (CLEANUP_PATHS.some((p) => path === p || path.startsWith(p + '/'))) return 'cleanup';
   let best = null;
   for (const it of navItems) {

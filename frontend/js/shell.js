@@ -122,6 +122,13 @@ const PAGE_HELP = {
       'Cerca nelle domande frequenti o copia la diagnostica tecnica in caso di problemi.',
     ],
   },
+  broken: {
+    title: 'File illeggibili e mancanti',
+    intro: 'Mostra i file che hanno dato errore durante l’analisi o che non esistono più sul disco.',
+    points: [
+      'Puoi rimettere in coda gli errori per riprovare l’analisi oppure rimuovere dal catalogo le voci mancanti senza toccare alcun file sul disco.',
+    ],
+  },
 };
 
 function openPageHelp() {
@@ -246,7 +253,7 @@ function renderSideStatus() {
   const nasDown = !!(st?.source_dir && st?.source_network && st?.source_reachable === false);
   const ix = indexState;
   const fj = facesJob?.state === 'running' ? facesJob : null;
-  let title, sub, frac, tone = '', href = '#/organize?tab=index', ariaTarget = 'Apri la pagina Analisi';
+  let title, sub, frac, tone = '', href = '#/cleanup?tab=index', ariaTarget = 'Apri la pagina Analisi';
   if (ix?.running) {
     const p = typeof ix.percent === 'number' ? Math.round(ix.percent) : null;
     title = p === null ? 'Analisi in corso' : `Analisi · ${p}%`;
@@ -276,6 +283,10 @@ function renderSideStatus() {
       : c.totale ? `${formatNumber(c.totale - c.indicizzati - errors)} da analizzare` : 'Scegli una cartella';
     frac = c.totale ? (c.indicizzati + errors) / c.totale : 0;
     tone = done ? 'is-done' : 'is-todo';
+    if (done && errors > 0) {
+      href = '#/broken';
+      ariaTarget = 'Apri i file illeggibili';
+    }
   } else {
     title = 'Archivio';
     sub = 'Caricamento…';
@@ -435,7 +446,7 @@ function syncStatusChipVisibility() {
   const navMode = shell?.dataset.nav || 'bottom';
   const path = currentRoute().path;
   if (ixRun) {
-    chip.hidden = path === '/index' || location.hash.startsWith('#/organize?tab=index') || navMode === 'drawer';
+    chip.hidden = path === '/index' || location.hash.startsWith('#/cleanup?tab=index') || navMode === 'drawer';
   } else if (fjRun) {
     chip.hidden = path === '/people' || navMode === 'drawer';
   } else {
@@ -657,10 +668,18 @@ export async function mountShell(appEl) {
   const bottomNav = h('nav', { class: 'app-bottombar', 'aria-label': 'Navigazione principale' },
     bottomItems.map((i) => navLink(i, { short: true })));
 
+  const floatingHelpBtn = h('md-icon-button', {
+    class: 'shell-floating-help',
+    'aria-label': t('Guida di questa pagina'),
+    title: t('Guida di questa pagina'),
+    onclick: () => openPageHelp(),
+  }, icon('help'));
+
   shell = h('div', { class: 'app-shell', 'data-size': 'compact', 'data-nav': 'bottom' },
     skip,
     sideNav,
     h('div', { class: 'app-main' }, buildTopbar(), banner, nasBanner, buildFlowBar(), outlet),
+    floatingHelpBtn,
     bottomNav);
   appEl.replaceChildren(shell);
 

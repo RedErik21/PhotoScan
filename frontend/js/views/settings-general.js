@@ -475,7 +475,7 @@ export function mountSection(container, { settings = {}, draft = null, onDirty =
       if (disposed) return;
       statusCache = null;
       showSnackbar(`${formatNumber(r.reset || 0)} file pronti per essere analizzati con il nuovo modello.`);
-      location.hash = '#/organize?tab=index';
+      location.hash = '#/cleanup?tab=index';
     } catch (e) {
       if (!disposed) showSnackbar(e.message || 'Operazione non riuscita.', { error: true });
     }
