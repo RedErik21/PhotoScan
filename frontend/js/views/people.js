@@ -93,6 +93,11 @@ export async function mount(root, { navigate, query = {}, signal } = {}) {
   let settingsInfo = null;
   let showHidden = false;
   let mergeMode = false;
+  let dirTab = 'auto';   // 'auto' | 'named' | 'unnamed' | 'all'
+  let dirSearch = '';
+  let dirView = 'list';  // 'list' (Rubrica) | 'grid'
+  let dirSort = 'alpha'; // 'alpha' | 'count'
+  let dirOnlyFrequent = false; // >= 5 foto (utile per "Da nominare")
   const selectedIds = new Set();
   let draggedPersonId = null;
   let activePersonId = query.id && /^\d+$/.test(String(query.id)) ? Number(query.id) : null;
@@ -1236,8 +1241,219 @@ export async function mount(root, { navigate, query = {}, signal } = {}) {
         mergePreview)
       : null;
 
-    const grid = h('div', { class: `people-grid${selecting ? ' is-selecting' : ''}`, role: 'list', 'aria-label': 'Persone' },
-      ...people.map((p) => {
+    const namedCount = people.filter((p) => p.name && p.name.trim()).length;
+    const unnamedCount = people.length - namedCount;
+    if (dirTab === 'auto') {
+      dirTab = namedCount > 0 ? 'named' : 'unnamed';
+      dirSort = dirTab === 'named' ? 'alpha' : 'count';
+    }
+
+    const needle = dirSearch.trim().toLowerCase();
+    let visiblePeople = people.filter((p) => {
+      const hasName = !!(p.name && p.name.trim());
+      if (dirTab === 'named' && !hasName) return false;
+      if (dirTab === 'unnamed' && hasName) return false;
+      if (dirOnlyFrequent && (Number(p.count || 0) < 5)) return false;
+      if (needle && !(p.name || 'senza nome').toLowerCase().includes(needle)) return false;
+      return true;
+    });
+
+    const sortKey = (p) => (p.name || '').trim().toLowerCase();
+    if (dirSort === 'alpha') {
+      visiblePeople = [...visiblePeople].sort((a, b) => {
+        const an = sortKey(a), bn = sortKey(b);
+        if (an && !bn) return -1;
+        if (!an && bn) return 1;
+        return an.localeCompare(bn, 'it') || (Number(b.count || 0) - Number(a.count || 0));
+      });
+    } else {
+      visiblePeople = [...visiblePeople].sort((a, b) => (Number(b.count || 0) - Number(a.count || 0)) || sortKey(a).localeCompare(sortKey(b), 'it'));
+    }
+
+    const searchInput = h('input', {
+      type: 'search',
+      class: 'people-dir-search__input',
+      placeholder: 'Cerca nella rubrica…',
+      'aria-label': 'Cerca nella rubrica',
+      value: dirSearch,
+      oninput: (e) => {
+        dirSearch = e.target.value;
+        const pos = e.target.selectionStart;
+        renderList();
+        const nextInput = contentSlot.querySelector('.people-dir-search__input');
+        if (nextInput) {
+          nextInput.focus();
+          if (pos != null) nextInput.setSelectionRange(pos, pos);
+        }
+      },
+    });
+
+    const dirControls = h('div', { class: 'people-dir-bar' },
+      h('div', { class: 'people-dir-tabs', role: 'tablist', 'aria-label': 'Filtra rubrica' },
+        h('button', {
+          type: 'button', role: 'tab', 'aria-selected': String(dirTab === 'named'),
+          class: `people-dir-tab${dirTab === 'named' ? ' is-active' : ''}`,
+          onclick: () => { dirTab = 'named'; dirSort = 'alpha'; renderList(); },
+        }, icon('contacts'), h('span', {}, `Con nome (${formatNumber(namedCount)})`)),
+        h('button', {
+          type: 'button', role: 'tab', 'aria-selected': String(dirTab === 'unnamed'),
+          class: `people-dir-tab${dirTab === 'unnamed' ? ' is-active' : ''}`,
+          onclick: () => { dirTab = 'unnamed'; dirSort = 'count'; renderList(); },
+        }, icon('person_add'), h('span', {}, `Da nominare (${formatNumber(unnamedCount)})`)),
+        h('button', {
+          type: 'button', role: 'tab', 'aria-selected': String(dirTab === 'all'),
+          class: `people-dir-tab${dirTab === 'all' ? ' is-active' : ''}`,
+          onclick: () => { dirTab = 'all'; renderList(); },
+        }, icon('groups'), h('span', {}, `Tutte (${formatNumber(people.length)})`))),
+      h('div', { class: 'people-dir-right' },
+        h('label', { class: 'people-dir-search' }, icon('search'), searchInput),
+        dirTab !== 'named'
+          ? h('button', {
+            type: 'button',
+            class: `people-dir-chip${dirOnlyFrequent ? ' is-active' : ''}`,
+            title: 'Nascondi comparse con meno di 5 foto',
+            onclick: () => { dirOnlyFrequent = !dirOnlyFrequent; renderList(); },
+          }, icon('filter_list'), h('span', {}, '≥ 5 foto'))
+          : null,
+        h('button', {
+          type: 'button',
+          class: 'people-dir-chip',
+          title: dirSort === 'alpha' ? 'Ordina per numero di foto' : 'Ordina dalla A alla Z',
+          onclick: () => { dirSort = dirSort === 'alpha' ? 'count' : 'alpha'; renderList(); },
+        }, icon('sort_by_alpha'), h('span', {}, dirSort === 'alpha' ? 'A–Z' : 'Più foto')),
+        h('div', { class: 'people-dir-view-seg', role: 'group', 'aria-label': 'Vista' },
+          h('button', {
+            type: 'button', title: 'Vista rubrica', 'aria-pressed': String(dirView === 'list'),
+            class: `people-dir-view-btn${dirView === 'list' ? ' is-active' : ''}`,
+            onclick: () => { dirView = 'list'; renderList(); },
+          }, icon('view_list')),
+          h('button', {
+            type: 'button', title: 'Vista griglia', 'aria-pressed': String(dirView === 'grid'),
+            class: `people-dir-view-btn${dirView === 'grid' ? ' is-active' : ''}`,
+            onclick: () => { dirView = 'grid'; renderList(); },
+          }, icon('grid_view')))));
+
+    const bindDragMerge = (el, p, container) => {
+      if (selecting) return;
+      el.draggable = true;
+      el.addEventListener('dragstart', (e) => {
+        draggedPersonId = p.id;
+        el.classList.add('is-dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(p.id));
+      });
+      el.addEventListener('dragend', () => {
+        draggedPersonId = null;
+        el.classList.remove('is-dragging');
+        container.querySelectorAll('.is-drop-target').forEach((x) => x.classList.remove('is-drop-target'));
+      });
+      el.addEventListener('dragover', (e) => {
+        if (draggedPersonId == null || draggedPersonId === p.id) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        el.classList.add('is-drop-target');
+      });
+      el.addEventListener('dragleave', (e) => {
+        if (!el.contains(e.relatedTarget)) el.classList.remove('is-drop-target');
+      });
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.classList.remove('is-drop-target');
+        const srcId = draggedPersonId ?? Number(e.dataTransfer.getData('text/plain'));
+        draggedPersonId = null;
+        if (!srcId || srcId === p.id) return;
+        const srcPerson = people.find((x) => x.id === srcId);
+        if (!srcPerson) return;
+        performMerge([srcPerson, p], { preferredTargetId: p.id });
+      });
+    };
+
+    const renderDirectoryRow = (p, container) => {
+      const sel = selectedIds.has(p.id);
+      const toggleSelect = () => {
+        if (selectedIds.has(p.id)) selectedIds.delete(p.id);
+        else selectedIds.add(p.id);
+        renderList();
+      };
+      const row = h('div', {
+        class: `people-dir-row${sel ? ' is-selected' : ''}${p.hidden ? ' is-hidden' : ''}`,
+        role: 'listitem',
+        onclick: () => (selecting ? toggleSelect() : openDetail(p)),
+      },
+      h('button', {
+        type: 'button',
+        class: `people-dir-row__check${sel ? ' is-checked' : ''}`,
+        role: 'checkbox',
+        'aria-checked': String(sel),
+        'aria-label': sel ? `Deseleziona ${p.name || 'Senza nome'}` : `Seleziona ${p.name || 'Senza nome'}`,
+        onclick: (e) => { e.stopPropagation(); toggleSelect(); },
+      }, sel ? icon('check') : null),
+      h('div', { class: 'people-dir-row__avatar' }, cachedFaceAvatar(p, 128)),
+      h('div', { class: 'people-dir-row__main' },
+        h('span', { class: `people-dir-row__name${p.name ? '' : ' is-unnamed'}` }, p.name || 'Senza nome'),
+        h('span', { class: 'people-dir-row__meta muted' },
+          `${plural(p.count, 'foto', 'foto')}${p.hidden ? ' · Nascosta' : ''}`)),
+      h('div', { class: 'people-dir-row__actions', onclick: (e) => e.stopPropagation() },
+        h('md-icon-button', { title: 'Rinomina', 'aria-label': 'Rinomina', onclick: () => renamePerson(p) }, icon('edit')),
+        h('md-icon-button', { title: 'Unisci con un’altra persona', 'aria-label': 'Unisci', onclick: () => openMergePicker(p, { openMergedDetail: false }) }, icon('merge')),
+        h('md-icon-button', {
+          title: p.hidden ? 'Mostra' : 'Nascondi',
+          'aria-label': p.hidden ? 'Mostra' : 'Nascondi',
+          onclick: () => toggleHiddenPerson(p),
+        }, icon(p.hidden ? 'visibility' : 'visibility_off'))));
+      bindDragMerge(row, p, container);
+      return row;
+    };
+
+    let bodyNode;
+    let alphaBar = null;
+    if (!visiblePeople.length) {
+      bodyNode = emptyState({
+        icon: 'person_search',
+        title: dirSearch ? 'Nessuna persona trovata' : (dirTab === 'named' ? 'Nessuna persona con nome ancora' : 'Nessuna persona in questa scheda'),
+        message: dirSearch
+          ? `Nessun risultato per «${dirSearch}».`
+          : (dirTab === 'named'
+            ? 'Apri la scheda «Da nominare» per dare un nome alle persone principali.'
+            : 'Prova a togliere il filtro «≥ 5 foto» per vedere tutti i volti.'),
+        actionLabel: dirTab === 'named' && unnamedCount > 0 ? 'Vai a Da nominare' : undefined,
+        onAction: dirTab === 'named' && unnamedCount > 0 ? () => { dirTab = 'unnamed'; dirSort = 'count'; renderList(); } : undefined,
+      });
+    } else if (dirView === 'list') {
+      const listWrap = h('div', { class: `people-dir-list${selecting ? ' is-selecting' : ''}`, role: 'list', 'aria-label': 'Rubrica persone' });
+      const groupAlpha = dirSort === 'alpha' && dirTab !== 'unnamed';
+      if (groupAlpha) {
+        const groups = new Map();
+        for (const p of visiblePeople) {
+          const raw = (p.name || '').trim();
+          const ch = raw ? raw[0].toUpperCase() : '#';
+          const letter = /[A-ZÀ-ÖØ-Þ]/.test(ch) ? ch.normalize('NFD')[0] : '#';
+          if (!groups.has(letter)) groups.set(letter, []);
+          groups.get(letter).push(p);
+        }
+        const letters = [...groups.keys()];
+        if (letters.length > 1) {
+          alphaBar = h('nav', { class: 'people-alpha-bar', 'aria-label': 'Indice alfabetico' },
+            ...letters.map((lt) => h('button', {
+              type: 'button',
+              class: 'people-alpha-btn',
+              onclick: () => listWrap.querySelector(`[data-alpha="${lt}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+            }, lt)));
+        }
+        for (const [lt, items] of groups) {
+          listWrap.append(
+            h('div', { class: 'people-dir-section-head', 'data-alpha': lt },
+              h('span', { class: 'people-dir-letter' }, lt),
+              h('span', { class: 'muted md-typescale-label-small' }, String(items.length))),
+            ...items.map((p) => renderDirectoryRow(p, listWrap)));
+        }
+      } else {
+        listWrap.append(...visiblePeople.map((p) => renderDirectoryRow(p, listWrap)));
+      }
+      bodyNode = listWrap;
+    } else {
+      const grid = h('div', { class: `people-grid${selecting ? ' is-selecting' : ''}`, role: 'list', 'aria-label': 'Persone' },
+        ...visiblePeople.map((p) => {
         const sel = selectedIds.has(p.id);
         const toggleSelect = () => {
           if (selectedIds.has(p.id)) selectedIds.delete(p.id);
@@ -1346,8 +1562,10 @@ export async function mount(root, { navigate, query = {}, signal } = {}) {
         }
         return card;
       }));
+      bodyNode = grid;
+    }
 
-    contentSlot.replaceChildren(header, toolbar, suggestionsBox, grid, floatBar);
+    contentSlot.replaceChildren(...[header, toolbar, dirControls, alphaBar, suggestionsBox, bodyNode, floatBar].filter(Boolean));
   }
 
   function renderCurrent() {

@@ -4,6 +4,13 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.24
+
+Pagina **Persone** ripensata come **Rubrica** per gestire facilmente anche centinaia di volti.
+
+- **Vista Rubrica (Contacts Directory):** elenco compatto con avatar circolare, nome, numero di foto e azioni rapide (Rinomina, Unisci, Nascondi) mantenendo anche il drag-and-drop e la selezione multipla.
+- **Schede separate e ricerca istantanea:** separa **Con nome** (raggruppate alfabeticamente **A–Z** con barra di salto rapido), **Da nominare** (ordinate per numero di foto con filtro rapido **`≥ 5 foto`** per nascondere le comparse) e **Tutte**, più barra di ricerca in tempo reale e switch tra **Vista rubrica** e **Vista griglia**.
+
 ## 0.1.23
 
 Download resiliente dei modelli Volti (retry + mirror), analisi non bloccante, tasto guida `?` su tutte le pagine e fix controllo nuovi file.
