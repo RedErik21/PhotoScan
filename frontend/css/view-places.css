@@ -183,3 +183,56 @@
 .places-faces-off__copy > * { margin: 0; }
 .places-faces-off__copy md-text-button { align-self: flex-start; margin-top: var(--sp-1); margin-inline-start: calc(-1 * var(--sp-3)); }
 .places-people__caption { margin: var(--sp-2) 0 0; }
+
+/* Barra ricerca e ordinamento Luoghi */
+.places-toolbar__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.places-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--shape-full);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.places-search md-icon,
+.places-sort-btn md-icon {
+  --md-icon-size: 18px;
+}
+
+.places-search__input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: 400 0.875rem/1.2 var(--md-ref-typeface-plain);
+  width: 200px;
+}
+
+.places-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--shape-full);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font: 500 0.8125rem/1 var(--md-ref-typeface-plain);
+  cursor: pointer;
+}
+
+.places-sort-btn:hover {
+  background: var(--md-sys-color-surface-container-high, rgba(128, 128, 128, 0.08));
+  color: var(--md-sys-color-on-surface);
+}

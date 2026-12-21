@@ -368,9 +368,11 @@ export async function mount(root, { navigate, signal } = {}) {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let disposed = false;
-  let precision = 1;
+  const precision = 1;
   let clusters = [];
   let selected = -1;       // indice del cluster aperto nel dettaglio
+  let searchQuery = '';
+  let sortMode = 'count';  // 'count' | 'alpha'
   let cardsShown = CARDS_PAGE;
   let map = null;
   let cardGrid = null;
@@ -382,19 +384,40 @@ export async function mount(root, { navigate, signal } = {}) {
   const header = h('div', { class: 'view-header' },
     h('div', {},
       h('h1', { class: 'md-typescale-headline-medium' }, 'Luoghi'),
-      h('p', { class: 'muted md-typescale-body-medium' }, 'Dove sono state scattate le tue foto')));
+      h('p', { class: 'muted md-typescale-body-medium' }, 'Città e zone in cui sono state scattate le tue foto con GPS')));
   const countLine = h('p', { class: 'places-count muted md-typescale-body-small', 'aria-live': 'polite' });
-  const chips = filterChips(PRECISION, { selected: precision, label: 'Precisione', onChange: (p) => setPrecision(p) });
-  [...chips.children].forEach((chip, i) => { chip.title = PRECISION[i].hint; });
+  const searchInput = h('input', {
+    type: 'search',
+    class: 'places-search__input',
+    placeholder: 'Cerca città o luogo…',
+    'aria-label': 'Cerca città o luogo',
+    oninput: () => {
+      searchQuery = searchInput.value;
+      cardsShown = CARDS_PAGE;
+      if (cardGrid) renderCards();
+    },
+  });
+  const sortLabel = h('span', {}, 'Più foto');
+  const sortBtn = h('button', {
+    type: 'button',
+    class: 'places-sort-btn',
+    title: 'Cambia ordinamento',
+    onclick: () => {
+      sortMode = sortMode === 'count' ? 'alpha' : 'count';
+      sortLabel.textContent = sortMode === 'count' ? 'Più foto' : 'A–Z';
+      if (cardGrid) renderCards();
+    },
+  }, icon('sort_by_alpha'), sortLabel);
   const toolbar = h('div', { class: 'places-toolbar' },
-    chips,
+    h('div', { class: 'places-toolbar__controls' },
+      h('label', { class: 'places-search' }, icon('search'), searchInput),
+      sortBtn),
     countLine);
 
   // ---- dettaglio (colonna accanto alla mappa su schermo largo, sotto su quello stretto)
   const detailHost = h('section', { class: 'places-detail places-detail--idle', 'aria-label': 'Foto del luogo selezionato' });
   const body = h('div', { class: 'places-body' });
-  const peopleSlot = h('div', { class: 'places-people-slot' });
-  root.replaceChildren(h('div', { class: 'view places-view' }, header, toolbar, body, peopleSlot));
+  root.replaceChildren(h('div', { class: 'view places-view' }, header, toolbar, body));
   body.replaceChildren(skeletonCard(), skeletonGrid(12, { tile: 160 }));
 
   function setIdle() {
@@ -434,9 +457,24 @@ export async function mount(root, { navigate, signal } = {}) {
   }
 
   function renderCards() {
-    cardGrid.replaceChildren(...clusters.slice(0, cardsShown).map(cardFor));
-    moreBtn.hidden = cardsShown >= clusters.length;
-    moreBtn.textContent = `Mostra altri (${clusters.length - cardsShown})`;
+    const needle = searchQuery.trim().toLowerCase();
+    let indexed = clusters.map((c, i) => ({ c, i }));
+    if (needle) {
+      indexed = indexed.filter(({ c }) => `${c.name || ''} ${c.label || ''}`.toLowerCase().includes(needle));
+    }
+    if (sortMode === 'alpha') {
+      indexed.sort((a, b) => (a.c.name || '').localeCompare(b.c.name || '', 'it') || (b.c.count - a.c.count));
+    } else {
+      indexed.sort((a, b) => (b.c.count - a.c.count) || (a.c.name || '').localeCompare(b.c.name || '', 'it'));
+    }
+    if (!indexed.length) {
+      cardGrid.replaceChildren(h('p', { class: 'muted md-typescale-body-medium' }, `Nessun luogo trovato per «${searchQuery.trim()}».`));
+      moreBtn.hidden = true;
+      return;
+    }
+    cardGrid.replaceChildren(...indexed.slice(0, cardsShown).map(({ c, i }) => cardFor(c, i)));
+    moreBtn.hidden = cardsShown >= indexed.length;
+    moreBtn.textContent = `Mostra altri (${indexed.length - cardsShown})`;
     markCards();
   }
 
@@ -666,7 +704,6 @@ export async function mount(root, { navigate, signal } = {}) {
   }
 
   load();
-  loadPeople();
 
   return () => {
     disposed = true;

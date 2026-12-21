@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.28
+
+Pagina **Luoghi** ripulita e resa più utile.
+
+- **Rimosso il selettore «Quartiere»** (che spezzava la stessa città in celle duplicate senza nomi reali di quartiere): i luoghi ora sono raggruppati in modo naturale per città/zona.
+- **Ricerca istantanea e ordinamento:** aggiunti la barra **«Cerca città o luogo…»** e il selettore di ordinamento **Più foto / A–Z**.
+- **Rimossa la sezione Persone duplicata** in fondo a Luoghi (le persone hanno già la loro Rubrica dedicata).
+
 ## 0.1.27
 
 Rifiniture UI in Galleria, Aiuto e Libera spazio.
