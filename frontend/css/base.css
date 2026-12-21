@@ -52,14 +52,15 @@ hr { border: 0; border-top: 1px solid var(--md-sys-color-outline-variant); margi
 /* Ingresso della pagina: la view appena montata compare con dissolvenza e 8px di scorrimento.
    Sui figli inseriti (non sul contenitore), cosi' parte quando la view c'e' davvero. Reduced motion: base.css sez. 7. */
 @keyframes view-enter {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes fs-item-rise {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-.view-outlet > * { animation: view-enter 180ms cubic-bezier(.2, 0, 0, 1) backwards; }
+.view-outlet > * { animation: view-enter 220ms cubic-bezier(.2, 0, 0, 1) backwards; }
+.fs-panel-enter { animation: view-enter 190ms cubic-bezier(.2, 0, 0, 1) both; }
 .fs-stagger > * { animation: fs-item-rise 220ms cubic-bezier(.2, 0, 0, 1) backwards; }
 .fs-stagger > :nth-child(2) { animation-delay: 20ms; }
 .fs-stagger > :nth-child(3) { animation-delay: 40ms; }

@@ -4,6 +4,13 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.30
+
+Animazioni più fluide e caricamento istantaneo nella Rubrica Persone e in Organizza.
+
+- **Caricamento progressivo in Persone:** il passaggio da Rubrica a **«Persone da identificare»** ora carica blocchi da 80 volti alla volta con scorrimento automatico (`IntersectionObserver`), rendendo il cambio vista istantaneo anche con oltre 1.000 volti invece di bloccare l'interfaccia.
+- **Transizioni morbide e skeleton:** aggiunta la transizione `.fs-panel-enter` (`190ms`) al cambio scheda/cartella e skeleton fotografico durante l'anteprima delle cartelle in **Organizza**.
+
 ## 0.1.29
 
 Layout a tutta larghezza su tutte le pagine.

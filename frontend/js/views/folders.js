@@ -5,7 +5,7 @@ import { api, onEvent } from '../api.js';
 import { confirmDialog } from '../ui/dialog.js';
 import { showSnackbar } from '../ui/snackbar.js';
 import { formatBytes, formatNumber, plural } from '../ui/format.js';
-import { skeletonCard } from '../ui/skeleton.js';
+import { skeletonCard, skeletonGrid } from '../ui/skeleton.js';
 import { emptyState, errorState } from '../ui/empty-state.js';
 
 const CSS_URL = new URL('../../css/view-folders.css', import.meta.url).href;
@@ -188,13 +188,12 @@ export async function mount(root, ctx) {
       return h('div', { class: 'folders-preview-pane' },
         head,
         h('div', { class: 'folders-preview-body' },
-          h('md-linear-progress', { indeterminate: true }),
-          h('p', { class: 'muted md-typescale-body-small' }, 'Caricamento anteprima…')));
+          skeletonGrid(12, { tile: 112 })));
     }
 
     return h('div', { class: 'folders-preview-pane' },
       head,
-      h('div', { class: 'folders-preview-body' },
+      h('div', { class: 'folders-preview-body fs-panel-enter' },
         items.length
           ? h('div', { class: 'folders-photo-grid' }, ...items.map((f) => h('div', {
             class: 'folders-photo-tile',
