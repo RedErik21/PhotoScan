@@ -437,6 +437,16 @@ export async function mount(root, { navigate, signal }) {
     if (!alive) return;
     await loadAll();
     renderAll();
+    api.get('/index/quick-check', undefined, signal).then((qc) => {
+      if (!alive || !qc?.checked || !qc.new_files) return;
+      const notice = h('div', { class: 'callout callout--info', role: 'status', style: { marginBottom: '12px' } },
+        icon('new_releases'),
+        h('p', { class: 'md-typescale-body-medium', style: { flex: '1' } },
+          `${plural(qc.new_files, 'nuovo file trovato', 'nuovi file trovati')} nelle cartelle`),
+        h('md-filled-tonal-button', { onclick: () => navigate('/organize', { tab: 'index' }) }, 'Analizza'),
+        h('md-icon-button', { 'aria-label': 'Chiudi', onclick: () => notice.remove() }, icon('close')));
+      actSlot.prepend(notice);
+    }).catch(() => {});
   }
 
   async function startPlan() {

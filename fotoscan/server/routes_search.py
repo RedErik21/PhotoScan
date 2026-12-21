@@ -190,8 +190,9 @@ def _embedding_matrix(conn) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return ids, mat, is_video
 
 
-def _candidate_mask(conn, ids: np.ndarray, is_video: np.ndarray, kind: str) -> np.ndarray:
-    """File ammessi: senza duplicati (is_dup>0) e del tipo richiesto."""
+def _candidate_mask(conn, ids: np.ndarray, is_video: np.ndarray, kind: str,
+                    person_id: int | None = None, year: int | None = None) -> np.ndarray:
+    """File ammessi: senza duplicati (is_dup>0), tipo, persona e anno opzionali."""
     mask = np.ones(len(ids), dtype=bool)
     dup = [r[0] for r in conn.execute("SELECT file_id FROM plan WHERE is_dup>0")]
     if dup:
@@ -200,6 +201,16 @@ def _candidate_mask(conn, ids: np.ndarray, is_video: np.ndarray, kind: str) -> n
         mask &= is_video
     elif kind == "image":
         mask &= ~is_video
+    if person_id is not None:
+        pids = [r[0] for r in conn.execute("SELECT DISTINCT file_id FROM faces WHERE person_id=?", (person_id,))]
+        if not pids:
+            return np.zeros(len(ids), dtype=bool)
+        mask &= np.isin(ids, np.asarray(pids, dtype=np.int64))
+    if year is not None:
+        yids = [r[0] for r in conn.execute("SELECT id FROM files WHERE substr(date_taken, 1, 4)=?", (f"{year:04d}",))]
+        if not yids:
+            return np.zeros(len(ids), dtype=bool)
+        mask &= np.isin(ids, np.asarray(yids, dtype=np.int64))
     return mask
 
 
@@ -271,6 +282,8 @@ def search(
     offset: int = Query(0, ge=0),
     kind: str = Query(""),
     incerti: bool = Query(False),  # True: include anche i risultati "possibile" (sotto LEVEL_GOOD)
+    person_id: int | None = Query(None, ge=1),
+    year: int | None = Query(None, ge=1900, le=2100),
     conn=Depends(deps.get_db),
 ):
     text = " ".join(q.split()).lower()
@@ -289,7 +302,7 @@ def search(
         raise HTTPException(409, "Le foto sono state analizzate con un altro modello: rifai l'analisi "
                                  "(Impostazioni > Modello AI) prima di cercare.")
     scores = mat @ qv
-    mask = _candidate_mask(conn, ids, is_video, kind)
+    mask = _candidate_mask(conn, ids, is_video, kind, person_id=person_id, year=year)
     if not mask.any():
         return {"total": 0, "items": []}
     thr = search_thresholds()
@@ -316,6 +329,49 @@ def search(
     page = shown[offset:offset + limit]
     items = _files_for(conn, [int(ids[i]) for i in page], scores[page], thr)
     return {"total": int(len(shown)), "items": items, "uncertain": int(len(order) - len(sure))}
+
+
+@router.get("/search/similar")
+def search_similar(
+    file_id: int = Query(..., ge=1),
+    limit: int = Query(60, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    kind: str = Query(""),
+    person_id: int | None = Query(None, ge=1),
+    year: int | None = Query(None, ge=1900, le=2100),
+    conn=Depends(deps.get_db),
+):
+    """Trova foto/video visivamente simili a `file_id` usando la matrice degli embedding gia' calcolati."""
+    if kind not in ("", "image", "video"):
+        raise HTTPException(400, "Tipo non valido: usa 'image' o 'video'.")
+    ids, mat, is_video = _embedding_matrix(conn)
+    if len(ids) == 0:
+        return {"total": 0, "items": [], "source_id": file_id}
+    pos = np.flatnonzero(ids == file_id)
+    if len(pos) == 0:
+        raise HTTPException(404, "Questo file non ha ancora un'impronta visiva: avvia prima l'analisi.")
+    qv = mat[int(pos[0])]
+    scores = mat @ qv
+    mask = _candidate_mask(conn, ids, is_video, kind, person_id=person_id, year=year) & (ids != file_id)
+    if not mask.any():
+        return {"total": 0, "items": [], "source_id": file_id}
+    cand = np.flatnonzero(mask & (scores >= 0.45))
+    cand = cand[np.argsort(-scores[cand], kind="stable")]
+    hashes = _hashes_for(conn, ids)
+    seen: set[str] = set()
+    keep: list[int] = []
+    for i in cand.tolist():
+        h = hashes[i]
+        if h is not None:
+            if h in seen:
+                continue
+            seen.add(h)
+        keep.append(i)
+    order = np.asarray(keep, dtype=np.int64)
+    page = order[offset:offset + limit]
+    thr = search_thresholds()
+    items = _files_for(conn, [int(ids[i]) for i in page], scores[page], thr)
+    return {"total": int(len(order)), "items": items, "source_id": file_id}
 
 
 @router.get("/search/status")

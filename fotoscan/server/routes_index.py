@@ -633,3 +633,59 @@ def index_reset_embeddings(body: dict = Body(default={})):
 
     routes_search.reset_model()
     return {"reset": n}
+
+
+@router.get("/index/quick-check")
+def index_quick_check():
+    """Controllo rapido (non bloccante, max ~1.2s) se ci sono nuovi file nelle cartelle configurate."""
+    run = _current_run()
+    if run is not None:
+        return {"new_files": 0, "checked": False, "running": True, "partial": False}
+    cfg = deps.get_cfg()
+    roots = [r for r in (cfg.roots or []) if r]
+    if not roots:
+        return {"new_files": 0, "checked": False, "running": False, "partial": False}
+
+    from ..config import IMAGE_EXTS, VIDEO_EXTS
+    exts = IMAGE_EXTS | VIDEO_EXTS
+
+    conn = deps.open_db()
+    try:
+        known = {os.path.normcase(os.path.abspath(r[0])) for r in conn.execute("SELECT path FROM files")}
+    finally:
+        conn.close()
+
+    deadline = time.monotonic() + 1.2
+    new_count = 0
+    partial = False
+    stack: list[str] = []
+    for root in roots:
+        if os.path.isdir(root):
+            stack.append(root)
+
+    while stack:
+        if time.monotonic() > deadline:
+            partial = True
+            break
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    name = entry.name
+                    if name.startswith(".") or name in ("$RECYCLE.BIN", "System Volume Information", "@eaDir", "#recycle"):
+                        continue
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            ext = os.path.splitext(name)[1].lower()
+                            if ext in exts:
+                                norm = os.path.normcase(os.path.abspath(entry.path))
+                                if norm not in known:
+                                    new_count += 1
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+
+    return {"new_files": new_count, "checked": True, "running": False, "partial": partial}

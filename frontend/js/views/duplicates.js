@@ -475,7 +475,7 @@ export async function mount(root, { query = {}, signal } = {}) {
       h('span', { class: 'muted' }, hasGroups
         ? 'Spunta le foto da spostare nel Cestino, oppure usa un’azione rapida:'
         : 'Hai spostato dei file nel Cestino: puoi ripristinarli se ci hai ripensato.'));
-    actionButtons.replaceChildren(
+    actionButtons.replaceChildren(...[
       hasRestore
         ? h('md-outlined-button', {
           disabled: state.bulkBusy,
@@ -495,7 +495,8 @@ export async function mount(root, { query = {}, signal } = {}) {
           title: 'Mantiene salvo 1 originale per ogni gruppo e sposta nel Cestino solo le copie extra',
           onclick: () => trashAllCopies(),
         }, icon('delete_sweep', { slot: 'icon' }), `Cestina solo le copie (${formatBytes(totalBytes)})`)
-        : null);
+        : null,
+    ].filter(Boolean));
   }
 
   function syncItemSelectionDom(id) {

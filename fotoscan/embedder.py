@@ -68,22 +68,82 @@ def _hf_model_bytes(model_name: str) -> int:
     return total
 
 
+def _find_onnx_pair(model_name: str) -> tuple[Path, Path] | None:
+    """Restituisce (vision.onnx, text.onnx) se `model_name` e' una cartella locale con export ONNX."""
+    p = Path(model_name)
+    if not p.is_dir():
+        return None
+    for v_rel, t_rel in (
+        ("vision_model.onnx", "text_model.onnx"),
+        ("vision.onnx", "text.onnx"),
+        ("onnx/vision_model.onnx", "onnx/text_model.onnx"),
+    ):
+        vp, tp = p / v_rel, p / t_rel
+        if vp.is_file() and tp.is_file():
+            return vp, tp
+    return None
+
+
+def _onnx_providers(device: str) -> list[str]:
+    import onnxruntime as ort
+    avail = set(ort.get_available_providers())
+    if device == "cuda" and "CUDAExecutionProvider" in avail:
+        return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+    if device != "cpu" and "DmlExecutionProvider" in avail:
+        return ["DmlExecutionProvider", "CPUExecutionProvider"]
+    return ["CPUExecutionProvider"]
+
+
 class Embedder:
     def __init__(self, cfg: Config, device: str | None = None,
                  progress: Callable[[str, int, int], None] | None = None):
         os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
         import torch
-        from transformers import AutoModel, AutoProcessor, AutoTokenizer
+        from transformers import AutoConfig, AutoModel, AutoProcessor, AutoTokenizer
 
         self.torch = torch
         self.cfg = cfg
         self.device = device or cfg.resolve_device()
         self._batch_cap: int | None = None  # lotto ridotto dopo un OOM della scheda video
+        self._ort_vision = None
+        self._ort_text = None
         dtype = torch.float16 if self.device == "cuda" else torch.float32
         from transformers.utils import logging as hf_logging
 
         hf_logging.set_verbosity_error()  # niente warning di config/deprecazione ad ogni caricamento
         hf_logging.disable_progress_bar()
+
+        onnx_pair = _find_onnx_pair(cfg.model_name)
+        if onnx_pair is not None:
+            try:
+                import onnxruntime as ort
+
+                providers = _onnx_providers(self.device)
+                opts = ort.SessionOptions()
+                opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+                self._ort_vision = ort.InferenceSession(str(onnx_pair[0]), sess_options=opts, providers=providers)
+                self._ort_text = ort.InferenceSession(str(onnx_pair[1]), sess_options=opts, providers=providers)
+                active = self._ort_vision.get_providers()[0]
+                log.info("carico %s (ONNX/%s)", cfg.model_name, active)
+                model_cfg = netguard.load_pretrained(AutoConfig.from_pretrained, cfg.model_name)
+                self.model = None
+                self.tokenizer = netguard.load_pretrained(AutoTokenizer.from_pretrained, cfg.model_name)
+                proc = netguard.load_pretrained(AutoProcessor.from_pretrained, cfg.model_name)
+                ip = proc.image_processor
+                self.size = int(model_cfg.vision_config.image_size)
+                self.mean = np.array(ip.image_mean, dtype=np.float32).reshape(1, 1, 3)
+                self.std = np.array(ip.image_std, dtype=np.float32).reshape(1, 1, 3)
+                self.dtype = np.float32
+                self.logit_scale = 100.0
+                self.logit_bias = -16.0
+                self.max_len = min(64, int(getattr(model_cfg.text_config, "max_position_embeddings", 64)))
+                self.model_type = str(getattr(model_cfg, "model_type", ""))
+                self.use_mask = not self.model_type.startswith("siglip")
+                return
+            except Exception as e:  # noqa: BLE001 - ripiega su PyTorch
+                log.warning("caricamento ONNX non riuscito (%s): ripiego su PyTorch", e)
+                self._ort_vision = self._ort_text = None
+
         log.info("carico %s su %s", cfg.model_name, self.device)
         stop_watch = threading.Event()
         watcher = None
@@ -179,10 +239,23 @@ class Embedder:
         except Exception:  # noqa: BLE001
             pass
 
+    def _norm_np(self, arr: np.ndarray) -> np.ndarray:
+        arr = arr.astype(np.float32, copy=False)
+        n = np.linalg.norm(arr, axis=-1, keepdims=True)
+        return arr / np.maximum(n, 1e-12)
+
     def encode_arrays(self, arrays: list[np.ndarray], batch: int | None = None) -> np.ndarray:
         batch = max(1, min(batch or self.cfg.batch_size, self._batch_cap or 10**9))
         outs = []
         i = 0
+        if self._ort_vision is not None:
+            in_name = self._ort_vision.get_inputs()[0].name
+            while i < len(arrays):
+                x_np = np.stack(arrays[i:i + batch]).astype(np.float32, copy=False)
+                out = self._ort_vision.run(None, {in_name: x_np})[0]
+                outs.append(self._norm_np(out))
+                i += batch
+            return np.concatenate(outs) if outs else np.zeros((0, 0), dtype=np.float32)
         with self.torch.inference_mode():
             while i < len(arrays):
                 try:
@@ -214,6 +287,12 @@ class Embedder:
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:
         texts = [t.lower() for t in texts]
+        if self._ort_text is not None:
+            tok = self.tokenizer(texts, padding="max_length", truncation=True, max_length=self.max_len, return_tensors="np")
+            feed = {inp.name: tok[inp.name].astype(np.int64, copy=False)
+                    for inp in self._ort_text.get_inputs() if inp.name in tok}
+            out = self._ort_text.run(None, feed)[0]
+            return self._norm_np(out)
         tok = self.tokenizer(texts, padding="max_length", truncation=True, max_length=self.max_len, return_tensors="pt")
         extra = {}
         if self.use_mask and "attention_mask" in tok:
@@ -280,7 +359,7 @@ def release(emb) -> None:
         return
     torch = getattr(emb, "torch", None)
     dev = getattr(emb, "device", "cpu")
-    for attr in ("model", "tokenizer"):
+    for attr in ("model", "tokenizer", "_ort_vision", "_ort_text"):
         if hasattr(emb, attr):
             try:
                 setattr(emb, attr, None)

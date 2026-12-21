@@ -115,13 +115,15 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
   const btnMenu = h('md-icon-button', { id: `${menuAnchorId}-btn`, 'aria-label': 'Altre azioni', title: 'Altre azioni' }, icon('more_vert'));
   const itemAlbum = menuItem('library_add', 'Aggiungi ad album', () => addToAlbum());
   itemAlbum.classList.add('viewer-menu-compact');
+  const itemSimilar = menuItem('image_search', 'Trova foto simili', () => findSimilar());
+  const itemCleanExport = menuItem('shield', 'Scarica senza metadati (privacy)', () => exportClean());
   const itemFolder = menuItem('folder_open', 'Apri posizione del file', () => openFolder());
   const itemCopy = menuItem('content_copy', 'Copia percorso', () => copyPath());
   const itemInfo = menuItem('info', 'Informazioni', () => toggleInfo());
   const itemDelete = menuItem('delete', 'Sposta nel Cestino', () => deleteCurrent());
   itemDelete.classList.add('viewer-menu-danger');
   const menu = h('md-menu', { anchor: `${menuAnchorId}-btn`, positioning: 'popover' },
-    itemAlbum, itemFolder, itemCopy, itemInfo,
+    itemAlbum, itemSimilar, itemCleanExport, itemFolder, itemCopy, itemInfo,
     h('md-divider', { role: 'separator' }),
     itemDelete);
   btnMenu.addEventListener('click', () => { menu.open = !menu.open; });
@@ -633,6 +635,25 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
     }
   }
 
+  function findSimilar() {
+    const f = cur();
+    if (!f) return;
+    close();
+    location.hash = `#/search?similar=${f.id}`;
+  }
+
+  function exportClean() {
+    const f = cur();
+    if (!f || f.kind !== 'image') return;
+    const a = document.createElement('a');
+    a.href = `/api/files/${f.id}/export-clean`;
+    a.download = '';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    showSnackbar('Esportazione senza metadati avviata');
+  }
+
   function toggleInfo(force) {
     infoOpen = typeof force === 'boolean' ? force : !infoOpen;
     info.hidden = !infoOpen;
@@ -701,6 +722,10 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
 
     const btnOpen = h('md-text-button', { onclick: () => openFolder(), style: { display: canOpenFolder(f) ? '' : 'none' } },
       icon('folder_open', { slot: 'icon' }), 'Apri cartella');
+    const btnSimilar = h('md-text-button', { onclick: () => findSimilar() },
+      icon('image_search', { slot: 'icon' }), 'Trova simili');
+    const btnClean = h('md-text-button', { onclick: () => exportClean(), style: { display: f.kind === 'image' ? '' : 'none' } },
+      icon('shield', { slot: 'icon' }), 'Scarica senza metadati');
 
     info.replaceChildren(
       h('div', { class: 'viewer-info__header' },
@@ -713,7 +738,9 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
         h('code', { class: 'viewer-info__path' }, f.path || '—'),
         h('div', { class: 'viewer-info__actions' },
           h('md-text-button', { onclick: () => copyPath() }, icon('content_copy', { slot: 'icon' }), 'Copia percorso'),
-          btnOpen)),
+          btnOpen,
+          btnSimilar,
+          btnClean)),
       h('section', { class: 'viewer-info__section' },
         h('h3', { class: 'viewer-info__label' }, 'Album'),
         albumsEl));

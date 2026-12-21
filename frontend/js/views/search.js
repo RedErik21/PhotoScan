@@ -74,6 +74,8 @@ export async function mount(root, ctx) {
   let disposed = false;
   let seq = 0;                                // identifica la ricerca corrente
   let q = '', kind = '';
+  let similarId = null;
+  let yearFilter = '', personFilter = '';
   let results = [];                           // File per indice (sparso) della ricerca corrente, per il visualizzatore
   let grid = null;
   let pollTimer = null, debounceTimer = null, settleTimer = null;
@@ -120,18 +122,52 @@ export async function mount(root, ctx) {
     onChange: (id) => {
       kind = id === 'all' ? '' : id;
       syncFilterButton();
-      if (q) runSearch(q);
+      if (similarId) runSimilar(similarId);
+      else if (q) runSearch(q);
     },
   });
+
+  const yearInput = h('input', {
+    type: 'number', min: 1900, max: 2100, placeholder: 'Anno (es. 2024)',
+    'aria-label': 'Filtra per anno',
+    style: { width: '130px', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--md-sys-color-outline-variant)', background: 'transparent', color: 'inherit' },
+    onchange: () => {
+      const v = yearInput.value.trim();
+      yearFilter = /^\d{4}$/.test(v) ? v : '';
+      syncFilterButton();
+      if (similarId) runSimilar(similarId);
+      else if (q) runSearch(q);
+    },
+  });
+
+  const personSelect = h('select', {
+    'aria-label': 'Filtra per persona',
+    style: { maxWidth: '180px', padding: '6px 10px', borderRadius: '8px', border: '1px solid var(--md-sys-color-outline-variant)', background: 'var(--md-sys-color-surface)', color: 'inherit' },
+    onchange: () => {
+      personFilter = personSelect.value;
+      syncFilterButton();
+      if (similarId) runSimilar(similarId);
+      else if (q) runSearch(q);
+    },
+  }, h('option', { value: '' }, 'Tutte le persone'));
+
+  api.get('/people', undefined, ac.signal).then((list) => {
+    if (disposed || !Array.isArray(list)) return;
+    list.filter((p) => p.name).forEach((p) => {
+      personSelect.append(h('option', { value: String(p.id) }, p.name));
+    });
+  }).catch(() => {});
 
   const filterDrawer = h('div', { id: 'search-filter-drawer', class: 'search-filter-drawer', 'aria-hidden': 'true' },
     h('div', { class: 'search-filter-drawer__inner' },
       h('div', { class: 'search-filter-card' },
         h('span', { class: 'search-filter-card__label md-typescale-label-medium' }, 'Mostra'),
-        chips)));
+        chips,
+        yearInput,
+        personSelect)));
 
   function syncFilterButton() {
-    const active = !!kind;
+    const active = !!kind || !!yearFilter || !!personFilter;
     filterToggleBtn.classList.toggle('is-active', active || filtersOpen);
     filterToggleBtn.classList.toggle('has-filter', active);
     filterBtnLabel.textContent = KIND_LABELS[kind] || 'Filtri';
@@ -249,7 +285,10 @@ export async function mount(root, ctx) {
     if (!modelReady) await waitModel(signal);
     for (let attempt = 0; ; attempt++) {
       try {
-        const data = await api.get('/search', { q: text, limit, offset, kind: k, incerti: incerti ? 1 : 0 }, signal);
+        const params = { q: text, limit, offset, kind: k, incerti: incerti ? 1 : 0 };
+        if (yearFilter) params.year = yearFilter;
+        if (personFilter) params.person_id = personFilter;
+        const data = await api.get('/search', params, signal);
         setPreparing(false);
         return data;
       } catch (err) {
@@ -290,9 +329,51 @@ export async function mount(root, ctx) {
     runSearch(q);
   }
 
+  function runSimilar(fid) {
+    destroyGrid();
+    const my = ++seq;
+    similarId = fid;
+    q = '';
+    results = [];
+    errorShown = false;
+    uncertainCount = 0;
+    selection.clear();
+    showInitial(false);
+    const hash = `#/search?similar=${fid}`;
+    if (location.hash !== hash) history.replaceState(null, '', hash);
+    summary.textContent = 'Ricerca di foto simili in corso…';
+    showStatus(null);
+    updateMore();
+
+    const fetchPage = async (offset, limit, signal) => {
+      const params = { file_id: fid, limit, offset, kind };
+      if (yearFilter) params.year = yearFilter;
+      if (personFilter) params.person_id = personFilter;
+      const data = await api.get('/search/similar', params, signal);
+      if (my !== seq) throw new DOMException('Aborted', 'AbortError');
+      data.items.forEach((f, i) => { results[offset + i] = f; });
+      if (offset === 0) {
+        summary.textContent = data.total ? `${plural(data.total, 'foto simile', 'foto simili')}` : '';
+      }
+      return data;
+    };
+
+    grid = new VirtualGrid(root, {
+      fetchPage,
+      renderItem: (file) => renderTile(file),
+      tile: TILE,
+      gap: 4,
+      pageSize: PAGE,
+    });
+    root.addEventListener('empty', onEmpty);
+    root.addEventListener('error', onGridError);
+    grid.reload();
+  }
+
   function runSearch(text) {
     destroyGrid();
     const my = ++seq;
+    similarId = null;
     q = text;
     results = [];
     errorShown = false;
@@ -555,13 +636,15 @@ export async function mount(root, ctx) {
 
   // ---------------------------------------------------------------- avvio
   renderRecent();
+  const initialSimilar = ctx.query?.similar ? Number(ctx.query.similar) : 0;
   const initialQ = (ctx.query?.q || '').replace(/\s+/g, ' ').trim();
   field.value = initialQ;
   clearBtn.style.display = initialQ ? '' : 'none';
   setShellQuery(initialQ);
   checkModel();
   requestAnimationFrame(() => field.focus());
-  if (initialQ) runNow(initialQ);
+  if (initialSimilar > 0) runSimilar(initialSimilar);
+  else if (initialQ) runNow(initialQ);
   else showInitial(true);
 
   // ---------------------------------------------------------------- cleanup

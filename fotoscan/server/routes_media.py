@@ -178,6 +178,16 @@ def _not_modified(request: Request, etag: str) -> bool:
     return "*" in tags or etag in tags or f"W/{etag}" in tags
 
 
+def _save_thumb_atomic(im: Image.Image, dst: Path, quality: int = 82) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f"{dst.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        im.save(tmp, "WEBP", quality=quality, method=4)
+        os.replace(tmp, dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def _save_jpeg_atomic(im: Image.Image, dst: Path, quality: int) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(f"{dst.name}.{uuid.uuid4().hex}.tmp")
@@ -261,7 +271,7 @@ def _build_thumb(src: _Src, size: int, dst: Path) -> Path:
     s = min(w, h)
     left, top = (w - s) // 2, (h - s) // 2
     im = im.crop((left, top, left + s, top + s)).resize((size, size), Image.Resampling.LANCZOS)
-    _save_jpeg_atomic(im, dst, 85)
+    _save_thumb_atomic(im, dst, 82)
     return dst
 
 
@@ -368,7 +378,7 @@ async def thumb(fid: int, request: Request, size: int = 256, strict: bool = Fals
     key = f"thumb:{fid}:{size}:{src.stamp}"
     if key in _bad:
         return Response(status_code=404) if strict else await _placeholder(size, src.kind)
-    dst = deps.get_cfg().thumbs_dir / f"{fid}_{size}_{src.stamp}.jpg"
+    dst = deps.get_cfg().thumbs_dir / f"{fid}_{size}_{src.stamp}.webp"
     try:
         path = await _shared(key, lambda: _build_thumb(src, size, dst), _pool_for(src.kind))
     except Exception as exc:  # file corrotto o non decodificabile: segnaposto, mai 500
@@ -378,7 +388,7 @@ async def thumb(fid: int, request: Request, size: int = 256, strict: bool = Fals
             await _run(_mark_broken, fid, "illeggibile")
         return Response(status_code=404) if strict else await _placeholder(size, src.kind)
     await _note_ok(fid, f"ok:{fid}:{src.stamp}")
-    return FileResponse(path, media_type="image/jpeg", headers={"ETag": etag, "Cache-Control": IMMUTABLE})
+    return FileResponse(path, media_type="image/webp", headers={"ETag": etag, "Cache-Control": IMMUTABLE})
 
 
 @router.get("/files/{fid}/display")
@@ -520,3 +530,58 @@ async def frame(fid: int, index: int):
     if not _usable(p):
         raise HTTPException(404, "fotogramma non disponibile")
     return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+def _build_clean_image_bytes(path: str | Path, orig_name: str) -> tuple[bytes, str, str]:
+    """Re-codifica l'immagine senza EXIF/GPS/XMP/IPTC e restituisce (bytes, mime, filename)."""
+    from urllib.parse import quote
+
+    with Image.open(path) as im:
+        if im.size[0] * im.size[1] > MAX_PIXELS:
+            raise _NoPreview(f"immagine troppo grande ({im.size[0]}x{im.size[1]})")
+        im = ImageOps.exif_transpose(im)
+        ext = Path(orig_name).suffix.lower()
+        stem = Path(orig_name).stem or "foto"
+        buf = io.BytesIO()
+        if ext == ".png":
+            if im.mode not in ("RGB", "RGBA", "L", "LA"):
+                im = im.convert("RGBA" if "A" in im.mode else "RGB")
+            im.save(buf, "PNG", optimize=True)
+            out_ext, mime = ".png", "image/png"
+        elif ext == ".webp":
+            if im.mode not in ("RGB", "RGBA"):
+                im = im.convert("RGBA" if "A" in im.mode else "RGB")
+            im.save(buf, "WEBP", quality=92)
+            out_ext, mime = ".webp", "image/webp"
+        else:
+            if im.mode in ("RGBA", "LA", "La", "RGBa", "PA") or (im.mode == "P" and "transparency" in im.info):
+                rgba = im.convert("RGBA")
+                bg = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                im = Image.alpha_composite(bg, rgba).convert("RGB")
+            elif im.mode != "RGB":
+                im = im.convert("RGB")
+            im.save(buf, "JPEG", quality=94)
+            out_ext, mime = ".jpg", "image/jpeg"
+        clean_name = f"{stem}_clean{out_ext}"
+        ascii_name = "".join(c if 32 <= ord(c) < 127 and c not in '"\\' else "_" for c in clean_name)
+        disp = f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(clean_name)}'
+        return buf.getvalue(), mime, disp
+
+
+@router.get("/files/{fid}/export-clean")
+async def export_clean(fid: int):
+    """Scarica una copia dell'immagine priva di metadati EXIF, GPS, XMP e IPTC."""
+    src = await _run(_source, fid)
+    if src.stamp is None:
+        raise HTTPException(404, "file non disponibile su disco")
+    if src.kind != "image":
+        raise HTTPException(400, "L'esportazione senza metadati e' disponibile solo per le immagini")
+    try:
+        data, mime, disp = await _run(_build_clean_image_bytes, src.path, src.name)
+    except Exception as exc:
+        log.warning("esportazione pulita %s fallita: %s", fid, exc)
+        raise HTTPException(422, f"Impossibile esportare l'immagine: {exc}") from None
+    return Response(data, media_type=mime, headers={
+        "Content-Disposition": disp,
+        "Cache-Control": "no-store",
+    })

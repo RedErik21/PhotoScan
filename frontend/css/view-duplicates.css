@@ -8,6 +8,11 @@
   margin-bottom: var(--sp-1);
 }
 
+.dup-controls {
+  padding-top: var(--sp-4);
+  padding-bottom: var(--sp-3);
+}
+
 .dup-controls__row {
   width: 100%;
   display: flex;
@@ -165,9 +170,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
+  margin: 0;
+  line-height: 1;
   border: 0;
   border-radius: var(--shape-full);
   background: transparent;
@@ -195,6 +202,13 @@
 
 .dup-density__btn .material-symbols-outlined {
   font-size: 19px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  margin: 0;
 }
 
 .dup-meta-inline {

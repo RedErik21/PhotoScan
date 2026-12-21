@@ -4,6 +4,17 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.21
+
+Ricerca avanzata per similarità, privacy, miniature WebP, ONNX/DirectML e rifiniture UI.
+
+- **Trova foto simili & filtri combinati:** nuovo pulsante **«Trova foto simili»** nel visualizzatore e filtri opzionali per **Anno** e **Persona** nella ricerca.
+- **Esportazione senza metadati (privacy):** nuova azione **«Scarica senza metadati»** nel visualizzatore per condividere immagini ripulite da EXIF, GPS, XMP e IPTC.
+- **Miniature WebP:** le miniature in cache vengono salvate in formato WebP, risparmiando circa il 30-40% di spazio su disco e velocizzando lo scorrimento della Galleria.
+- **Controllo rapido nuovi file all'avvio:** verifica non bloccante in Home che segnala eventuali nuove foto aggiunte nelle cartelle configurate.
+- **Supporto ONNX / DirectML per gli embedding:** se disponibile un modello esportato in ONNX con `onnxruntime` / `onnxruntime-directml`, `Embedder` lo usa automaticamente con ripiego trasparente su PyTorch.
+- **UI Duplicati:** rimosso il testo `null` nella barra azioni, centrato perfettamente le icone di scelta visualizzazione e aumentata la spaziatura della barra superiore.
+
 ## 0.1.20
 
 Prestazioni su PC senza GPU NVIDIA (AMD, Intel, CPU e PC datati).
