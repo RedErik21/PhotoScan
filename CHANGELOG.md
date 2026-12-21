@@ -4,6 +4,12 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.32
+
+Fix definitivo dell'icona di PhotoScan nella barra delle applicazioni di Windows 11.
+
+- **Identità finestra in `PhotoScan.exe`:** rimossa la forzatura dell'AUMID `FotoScan.App` su `PhotoScan.exe` (`FROZEN`), così Windows 11 usa direttamente l'icona incorporata dell'eseguibile + `Form.Icon` / `WM_SETICON` invece di cercare un AUMID non registrato nel Menu Start (causa del foglio bianco).
+
 ## 0.1.31
 
 Restyling visivo della pagina **Cerca**.

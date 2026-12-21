@@ -766,6 +766,10 @@ def _set_window_identity(window) -> None:
         if not hwnd:
             return
         _set_window_icon(hwnd, window)
+        # In eseguibile (PhotoScan.exe) Windows usa direttamente l'icona dell'EXE e di WM_SETICON/Form.Icon:
+        # forzare un AUMID non registrato nel Menu Start su Windows 11 fa comparire il foglio bianco.
+        if FROZEN:
+            return
         import uuid
 
         class GUID(ctypes.Structure):
@@ -903,7 +907,9 @@ def _expose_window_controls(window, base: str, allowed: dict, frameless: bool = 
 
 
 def _set_app_identity() -> None:
-    """Nome e icona di PhotoScan nella barra delle applicazioni (senza, Windows mostra l'icona di Python)."""
+    """Nome e icona di PhotoScan nella barra delle applicazioni (solo da python.exe; l'EXE ha gia' la propria identita')."""
+    if FROZEN:
+        return
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
     except (AttributeError, OSError):
