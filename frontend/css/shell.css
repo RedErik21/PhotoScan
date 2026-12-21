@@ -105,7 +105,11 @@
 .app-shell[data-nav="rail"] .brand { display: none; }
 .app-shell[data-nav="rail"] .brand-text { display: none; }
 
-.nav-group + .nav-group { margin-top: var(--sp-4); }
+.nav-group + .nav-group {
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+}
 .nav-group-label {
   margin: var(--sp-2) var(--sp-3) var(--sp-2);
   font: 600 0.6875rem/1rem var(--md-ref-typeface-plain);

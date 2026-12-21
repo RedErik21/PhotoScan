@@ -680,10 +680,33 @@ def _set_titlebar_theme(window, dark: bool) -> None:
 _WINDOW_ICONS: list[int] = []  # mantiene vivi gli HICON passati a WM_SETICON
 
 
-def _set_window_icon(hwnd: int) -> None:
-    """Imposta l'icona di PhotoScan nella barra delle applicazioni e in Alt+Tab (pywebview su Windows ignora icon=)."""
-    if sys.platform != "win32" or not hwnd or not APP_ICON.is_file():
+def _set_window_icon(hwnd: int, window=None) -> None:
+    """Imposta l'icona di PhotoScan nella barra delle applicazioni e in Alt+Tab (WinForms + Win32 WM_SETICON/GCLP_HICON)."""
+    if sys.platform != "win32" or not hwnd:
         return
+    ico = str(APP_ICON) if APP_ICON.is_file() else ""
+    # 1. WinForms Form.Icon (pywebview su Windows usa System.Windows.Forms.Form, che altrimenti mostra l'icona bianca di default)
+    if window is not None and ico:
+        try:
+            native = getattr(window, "native", None)
+            if native is not None:
+                import System.Drawing as Drawing  # type: ignore[import-not-found]
+                from System import Action  # type: ignore[import-not-found]
+
+                def _apply_winforms_icon() -> None:
+                    try:
+                        native.ShowIcon = True
+                        native.Icon = Drawing.Icon(ico)
+                    except Exception:
+                        pass
+
+                if getattr(native, "InvokeRequired", False):
+                    native.Invoke(Action(_apply_winforms_icon))
+                else:
+                    _apply_winforms_icon()
+        except Exception:
+            pass
+    # 2. Win32 WM_SETICON + SetClassLongPtrW (copre taskbar, Alt+Tab e ripiego su icona dell'EXE)
     try:
         from ctypes import wintypes
 
@@ -701,16 +724,35 @@ def _set_window_icon(hwnd: int) -> None:
         LR_DEFAULTSIZE = 0x0040
         WM_SETICON = 0x0080
         ICON_SMALL, ICON_BIG = 0, 1
-        ico = str(APP_ICON)
+        GCLP_HICON, GCLP_HICONSM = -14, -34
 
-        h_big = u32.LoadImageW(None, ico, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
-        h_small = u32.LoadImageW(None, ico, IMAGE_ICON, 16, 16, LR_LOADFROMFILE)
+        h_big = u32.LoadImageW(None, ico, IMAGE_ICON, 48, 48, LR_LOADFROMFILE) if ico else 0
+        if not h_big and ico:
+            h_big = u32.LoadImageW(None, ico, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
+        h_small = u32.LoadImageW(None, ico, IMAGE_ICON, 16, 16, LR_LOADFROMFILE) if ico else 0
+        if not h_big and FROZEN:
+            s32 = ctypes.windll.shell32
+            large = wintypes.HICON()
+            small = wintypes.HICON()
+            if s32.ExtractIconExW(sys.executable, 0, ctypes.byref(large), ctypes.byref(small), 1) > 0:
+                h_big = large.value
+                h_small = small.value or h_small
+
+        set_cls = getattr(u32, "SetClassLongPtrW", None) or getattr(u32, "SetClassLongW", None)
+        if set_cls is not None:
+            set_cls.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+            set_cls.restype = ctypes.c_ssize_t
+
         if h_big:
             _WINDOW_ICONS.append(int(h_big))
             u32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, h_big)
+            if set_cls is not None:
+                set_cls(hwnd, GCLP_HICON, int(h_big))
         if h_small:
             _WINDOW_ICONS.append(int(h_small))
             u32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, h_small)
+            if set_cls is not None:
+                set_cls(hwnd, GCLP_HICONSM, int(h_small))
     except Exception:
         pass
 
@@ -723,7 +765,7 @@ def _set_window_identity(window) -> None:
         hwnd = _window_hwnd(window)
         if not hwnd:
             return
-        _set_window_icon(hwnd)
+        _set_window_icon(hwnd, window)
         import uuid
 
         class GUID(ctypes.Structure):
@@ -921,6 +963,9 @@ def _open_app_window(url: str, restart: dict | None = None) -> bool:
             _set_titlebar_theme(window, dark)
             _set_window_identity(window)
 
+        def on_loaded() -> None:
+            _set_window_identity(window)
+
         def on_closing() -> bool:
             # False = annulla la chiusura (Alt+F4 o X di sistema). Dopo una conferma gia' data non si chiede di nuovo.
             if allowed["ok"]:
@@ -933,6 +978,7 @@ def _open_app_window(url: str, restart: dict | None = None) -> bool:
             return False
 
         window.events.shown += on_shown
+        window.events.loaded += on_loaded
         window.events.closing += on_closing
         WEBVIEW_STORAGE.mkdir(parents=True, exist_ok=True)
         # edgechromium esplicito: senza, pywebview puo' ripiegare in silenzio sul vecchio motore di Internet Explorer.

@@ -18,9 +18,49 @@ function loadCss() {
 }
 
 const STEPS = [
-  { icon: 'neurology', title: 'Analisi', text: 'L’app legge foto e video, trova le date e riconosce i soggetti. Puoi fermarla quando vuoi.', href: '#/organize?tab=index' },
-  { icon: 'cleaning_services', title: 'Libera spazio', text: 'Trova duplicati, video pesanti, screenshot e scontrini da spostare nel Cestino di Windows.', href: '#/organize?tab=cleanup' },
+  { icon: 'neurology', title: 'Analisi', text: 'L’app legge foto e video, trova le date e riconosce i soggetti. Puoi fermarla quando vuoi.', href: '#/cleanup?tab=index' },
+  { icon: 'cleaning_services', title: 'Libera spazio', text: 'Trova duplicati, video pesanti, screenshot e scontrini da spostare nel Cestino di sistema.', href: '#/cleanup' },
+  { icon: 'folder_copy', title: 'Organizza', text: 'Anteprima delle cartelle per anno/evento e creazione sicura con collegamenti (0 byte extra) o copia.', href: '#/organize' },
   { icon: 'collections_bookmark', title: 'Album', text: 'Raccogli le foto in album personali o esplora gli album suggeriti dai temi ricorrenti.', href: '#/albums' },
+];
+
+const MANUAL_SECTIONS = [
+  {
+    icon: 'photo_library',
+    title: 'Galleria e Visualizzatore',
+    text: 'Miniature WebP leggere, filtri per data/preferiti/cartella, zoom, rotazione, «Trova foto simili» ed esportazione pulita «Scarica senza metadati» priva di EXIF e GPS.',
+    href: '#/gallery',
+  },
+  {
+    icon: 'search',
+    title: 'Ricerca IA e Foto Simili',
+    text: 'Cerca a parole in locale senza tag manuali, combina i filtri per tipo, anno e persona, oppure trova scatti visivamente simili direttamente dal visualizzatore.',
+    href: '#/search',
+  },
+  {
+    icon: 'cleaning_services',
+    title: 'Libera spazio e Duplicati',
+    text: 'Confronta duplicati identici e quasi uguali, video pesanti, foto pesanti, screenshot e documenti. Ogni rimozione passa dal Cestino con pulsante «Ripristina dal Cestino».',
+    href: '#/cleanup',
+  },
+  {
+    icon: 'folder_copy',
+    title: 'Organizza cartelle',
+    text: 'Visualizza l’anteprima fotografica delle cartelle proposte per anno, mese ed evento e creale in destinazione tramite collegamenti (0 byte extra) o copia fisica.',
+    href: '#/organize',
+  },
+  {
+    icon: 'smartphone',
+    title: 'Telefono e Backup NAS',
+    text: 'Importa foto HEIC e video da Android (MTP) e iPhone (DCIM) in sola lettura saltando i file già copiati. Backup su NAS verificato con hash, ricezione e pulizia sicura.',
+    href: '#/nas',
+  },
+  {
+    icon: 'tune',
+    title: 'Modelli AI, Hardware e 10 Lingue',
+    text: 'Rileva automaticamente GPU NVIDIA, DirectML (AMD/Intel) o CPU veloce (INT8). Include il modello Ultra-veloce (~600 MB), Benchmark hardware e interfaccia in 10 lingue.',
+    href: '#/settings',
+  },
 ];
 
 const FAQ = [
@@ -181,6 +221,21 @@ function section(id, title, ...children) {
   return h('section', { class: 'section help-section', 'aria-labelledby': id },
     h('h2', { id, class: 'section-title md-typescale-title-large' }, title),
     children);
+}
+
+function renderManual() {
+  return h('div', {
+    style: {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+      gap: '14px',
+    },
+  }, ...MANUAL_SECTIONS.map((m) => h('article', { class: 'card help-card', style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+    h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+      icon(m.icon),
+      h('h3', { class: 'md-typescale-title-medium', style: { margin: 0 } }, m.title)),
+    h('p', { class: 'md-typescale-body-medium', style: { margin: 0, flex: '1' } }, m.text),
+    h('a', { class: 'help-card__link md-typescale-label-large', href: m.href }, 'Apri', icon('arrow_forward')))));
 }
 
 function renderSteps() {
@@ -413,6 +468,7 @@ export async function mount(root, { signal } = {}) {
       h('p', { class: 'md-typescale-body-large help-muted' },
         'Come funziona PhotoScan, perché i tuoi file sono al sicuro e le risposte alle domande più comuni.')),
     section('help-how-title', 'Come funziona', renderSteps()),
+    section('help-manual-title', 'Guida alle funzionalità', renderManual()),
     section('help-safe-title', 'La tua sicurezza', renderSafety()),
     renderFaqSection(),
     renderShortcuts(),

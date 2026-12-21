@@ -9,32 +9,33 @@ export const navItems = [
   { id: 'places',     group: 'library',  label: 'Luoghi',        icon: 'map',                  path: '/places' },
   { id: 'stats',      group: 'library',  label: 'Statistiche',   icon: 'insights',             path: '/stats' },
 
-  { id: 'organize',   group: 'organize', label: 'Organizza',     icon: 'auto_awesome_motion',  path: '/organize' },
-  { id: 'phone',      group: 'import',   label: 'Telefono',      icon: 'smartphone',           path: '/phone' },
-  { id: 'nas',        group: 'import',   label: 'NAS',           icon: 'dns',                  path: '/nas' },
+  { id: 'cleanup',    group: 'tools',    label: 'Libera spazio', icon: 'cleaning_services',   path: '/cleanup' },
+  { id: 'organize',   group: 'tools',    label: 'Organizza',     icon: 'folder_copy',         path: '/organize' },
+  { id: 'phone',      group: 'import',   label: 'Telefono',      icon: 'smartphone',          path: '/phone' },
+  { id: 'nas',        group: 'import',   label: 'NAS',           icon: 'dns',                 path: '/nas' },
 
-  { id: 'settings',   group: 'system',   label: 'Impostazioni',  icon: 'settings',             path: '/settings' },
-  { id: 'help',       group: 'system',   label: 'Aiuto',         icon: 'help',                 path: '/help' },
+  { id: 'settings',   group: 'system',   label: 'Impostazioni',  icon: 'settings',            path: '/settings' },
+  { id: 'help',       group: 'system',   label: 'Aiuto',         icon: 'help',                path: '/help' },
 ];
 
 export const navGroups = [
   { id: 'library',  label: 'Libreria' },
-  { id: 'organize', label: 'Strumenti' },
-  { id: 'import',   label: 'Import' },
+  { id: 'tools',    label: 'Strumenti' },
+  { id: 'import',   label: 'Importa e Backup' },
   { id: 'system',   label: 'Sistema' },
 ];
 
 /** Passi del flusso Organizza (mantenuto per compatibilita' con moduli esterni). */
 export const flowSteps = [];
 
-/** Voce "Organizza" della barra inferiore compatta. */
-export const organizeEntry = { id: 'organize', label: 'Organizza', icon: 'auto_awesome_motion', path: '/organize' };
+/** Voce della barra inferiore compatta. */
+export const organizeEntry = { id: 'cleanup', label: 'Libera spazio', icon: 'cleaning_services', path: '/cleanup' };
 
-const ORGANIZE_PATHS = ['/organize', '/index', '/duplicates', '/cleanup'];
+const CLEANUP_PATHS = ['/cleanup', '/index', '/duplicates'];
 
 /** Ritorna l'id di navItems attivo per un path (prefisso piu' lungo). */
 export function activeNavId(path) {
-  if (ORGANIZE_PATHS.some((p) => path === p || path.startsWith(p + '/'))) return 'organize';
+  if (CLEANUP_PATHS.some((p) => path === p || path.startsWith(p + '/'))) return 'cleanup';
   let best = null;
   for (const it of navItems) {
     if (it.path === '/' ? path === '/' : path === it.path || path.startsWith(it.path + '/')) {

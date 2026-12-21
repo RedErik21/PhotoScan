@@ -21,6 +21,133 @@ const THEME_NEXT = { system: 'light', light: 'dark', dark: 'system' };
 const THEME_LABEL = { system: 'sistema', light: 'chiaro', dark: 'scuro' };
 const GROUP_LABEL = Object.fromEntries(navGroups.map((g) => [g.id, g.label]));
 
+const PAGE_HELP = {
+  home: {
+    title: 'Home',
+    intro: 'Panoramica rapida del tuo archivio fotografico locale.',
+    points: [
+      'Mostra lo stato dell’analisi, eventuali nuovi file trovati all’avvio, i Ricordi e le ultime aggiunte.',
+      'Da qui puoi riprendere l’analisi o aprire subito Libera spazio.',
+    ],
+  },
+  gallery: {
+    title: 'Foto e video',
+    intro: 'Sfoglia l’intero catalogo in ordine cronologico o alfabetico.',
+    points: [
+      'Filtra per tipo (foto/video), anno, mese, preferiti o cartella.',
+      'Apri una foto per usare zoom, rotazione, «Trova foto simili» o «Scarica senza metadati (privacy)».',
+    ],
+  },
+  search: {
+    title: 'Cerca',
+    intro: 'Trova foto e video descrivendoli a parole, tutto in locale con l’IA.',
+    points: [
+      'Scrivi ciò che cerchi (es. «tramonto al mare», «cane», «ricevuta») e combina i filtri per tipo, anno e persona.',
+      'Usa «Trova foto simili» dal visualizzatore per cercare immagini visivamente vicine a una foto scelta.',
+    ],
+  },
+  albums: {
+    title: 'Album',
+    intro: 'Crea raccolte personalizzate o esplora gli album suggeriti.',
+    points: [
+      'Gli album sono virtuali: non duplicano i file sul disco e non spostano gli originali.',
+    ],
+  },
+  people: {
+    title: 'Persone',
+    intro: 'Raggruppa automaticamente i volti ricorrenti in locale (funzione facoltativa).',
+    points: [
+      'Assegna un nome alle persone per filtrare velocemente Galleria e Ricerca.',
+      'Su Windows con GPU AMD/Intel sfrutta DirectML se disponibile, altrimenti il processore.',
+    ],
+  },
+  places: {
+    title: 'Luoghi',
+    intro: 'Esplora su mappa le foto che contengono coordinate GPS nei metadati.',
+    points: [
+      'Clicca un’area sulla mappa per vedere subito tutti gli scatti fatti in quel luogo.',
+    ],
+  },
+  stats: {
+    title: 'Statistiche',
+    intro: 'Riepilogo completo di quantità, spazio occupato, anni e stato dell’archivio.',
+    points: [
+      'Utile per capire quali anni o tipi di file occupano più spazio sul disco.',
+    ],
+  },
+  cleanup: {
+    title: 'Libera spazio',
+    intro: 'Individua e pulisce duplicati, video pesanti, screenshot, documenti e foto pesanti.',
+    points: [
+      'Ogni eliminazione passa sempre dal Cestino di sistema dopo tua conferma, mai cancellazione definitiva.',
+      'Nei Duplicati puoi mantenere 1 originale per gruppo e ripristinare dal Cestino se ci ripensi.',
+    ],
+  },
+  organize: {
+    title: 'Organizza',
+    intro: 'Crea una copia ordinata dell’archivio per anno, mese ed evento senza toccare gli originali.',
+    points: [
+      'Le cartelle originali disordinate restano sempre in sola lettura.',
+      'Con «Collegamenti (0 byte extra)» sullo stesso disco ordini decine di GB senza occupare altro spazio.',
+      'Con «Copia fisica» copi i file in modo indipendente verso un altro disco o un NAS.',
+      'Clicca le cartelle nell’anteprima per vedere subito quali foto finiranno al loro interno.',
+    ],
+  },
+  phone: {
+    title: 'Importa dal telefono',
+    intro: 'Copia foto e video da Android (MTP) o iPhone (DCIM) collegati via USB.',
+    points: [
+      'Il telefono è letto sempre in sola lettura e i file già importati vengono saltati automaticamente.',
+    ],
+  },
+  nas: {
+    title: 'NAS',
+    intro: 'Backup verificato verso disco di rete, ricezione sul PC e pulizia sicura.',
+    points: [
+      'Ogni file inviato viene verificato tramite hash (mai sovrascritture silenziose).',
+      'Puoi liberare spazio sul PC spostando nel Cestino solo gli originali già verificati sul NAS.',
+    ],
+  },
+  settings: {
+    title: 'Impostazioni',
+    intro: 'Gestisci cartelle, lingua, modello AI, hardware, rete e aggiornamenti.',
+    points: [
+      'Scegli tra modelli AI leggeri (~600 MB per CPU) o ad alta precisione, attiva CPU veloce (INT8) e testa l’hardware con il Benchmark.',
+    ],
+  },
+  help: {
+    title: 'Aiuto',
+    intro: 'Manuale rapido, guida alle funzionalità, scorciatoie da tastiera e diagnostica.',
+    points: [
+      'Cerca nelle domande frequenti o copia la diagnostica tecnica in caso di problemi.',
+    ],
+  },
+};
+
+function openPageHelp() {
+  const id = activeNavId(currentRoute().path) || 'home';
+  const info = PAGE_HELP[id] || PAGE_HELP.home;
+  const dlg = document.createElement('md-dialog');
+  dlg.setAttribute('aria-label', t(info.title));
+  const titleEl = h('div', { slot: 'headline', style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+    icon('help'), h('span', {}, t(info.title)));
+  const content = h('div', { slot: 'content', style: { display: 'grid', gap: '10px', maxWidth: '460px' } },
+    h('p', { class: 'md-typescale-body-medium', style: { margin: 0 } }, t(info.intro)),
+    h('ul', { class: 'md-typescale-body-medium', style: { margin: 0, paddingLeft: '18px', display: 'grid', gap: '6px' } },
+      ...info.points.map((pt) => h('li', {}, t(pt)))));
+  const actions = h('div', { slot: 'actions' },
+    id !== 'help'
+      ? h('md-text-button', {
+        onclick: () => { dlg.close(); navigate('/help'); },
+      }, t('Manuale completo'))
+      : null,
+    h('md-filled-tonal-button', { onclick: () => dlg.close() }, t('Chiudi')));
+  dlg.append(titleEl, content, actions);
+  dlg.addEventListener('closed', () => dlg.remove(), { once: true });
+  document.body.append(dlg);
+  dlg.show();
+}
+
 // Stato di navigazione per breakpoint: medio = rail (false) / estesa (true); espanso = estesa (true) / rail (false).
 const navOpen = { medium: false, expanded: true };
 try { if (localStorage.getItem('fotoscan.nav') === 'rail') navOpen.expanded = false; } catch { /* ignora */ }
@@ -277,10 +404,17 @@ function buildTopbar() {
     onclick: () => { menu.open = !menu.open; },
   }, icon('more_vert'));
 
+  const pageHelpBtn = h('md-icon-button', {
+    id: 'shell-page-help-btn',
+    'aria-label': t('Guida di questa pagina'),
+    title: t('Guida di questa pagina'),
+    onclick: () => openPageHelp(),
+  }, icon('help'));
+
   return h('header', { class: 'app-topbar' },
     h('div', { class: 'topbar-heading' }, brandCompact, h('div', { class: 'topbar-titles' }, eyebrowEl, titleEl)),
     search,
-    h('div', { class: 'topbar-actions' }, chip, langWrap, themeBtnCompact, more, menu));
+    h('div', { class: 'topbar-actions' }, chip, pageHelpBtn, langWrap, themeBtnCompact, more, menu));
 }
 
 function renderTheme(mode) {
@@ -451,9 +585,8 @@ async function toggleNav() {
 
 function setActive(path) {
   const id = activeNavId(path);
-  const flow = isFlowPath(path);
   for (const a of shell.querySelectorAll('.nav-link[data-id]')) {
-    const on = a.dataset.id === id || (a.dataset.id === organizeEntry.id && flow);
+    const on = a.dataset.id === id;
     a.classList.toggle('is-active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }

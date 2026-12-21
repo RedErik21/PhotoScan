@@ -4,6 +4,17 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.22
+
+Navbar laterale per sezioni, nuova vista **Organizza** con anteprima fotografica, guida contestuale `?` in tutte le pagine, Aiuto completo, traduzioni aggiornate e fix icona taskbar Windows.
+
+- **Navbar verticale divisa per sezioni:** *Libreria*, *Strumenti* (*Libera spazio* + *Organizza*), *Importa e Backup* (*Telefono* + *NAS*) e *Sistema*, con separatori visivi puliti e correzione dell'evidenziazione singola della voce attiva.
+- **Nuova vista Organizza (`/organize`):** layout pulito con scelta destinazione, **Collegamenti (`hardlink`, 0 byte extra)** o **Copia fisica**, albero delle cartelle proposte e **anteprima fotografica interattiva** dei file in ciascuna cartella prima di applicare.
+- **Tasto `?` contestuale nell'header di tutte le pagine:** spiega subito cosa si fa nella pagina corrente, tradotto in tutte le 10 lingue.
+- **Pagina Aiuto arricchita:** aggiunta la sezione **«Guida alle funzionalità»** completa allineata al manuale utente.
+- **Traduzioni complete (10 lingue):** aggiornati tutti i dizionari (`en`, `es`, `fr`, `de`, `pt`, `zh`, `ja`, `hi`, `ar`) con tutti i nuovi testi di `v0.1.21` e `v0.1.22`.
+- **Fix UI Duplicati e icona Windows:** aumentata la spaziatura della barra sticky sopra la linea divisoria e impostata l'icona di PhotoScan direttamente su WinForms `Form.Icon` + `SetClassLongPtrW` + `WM_SETICON` per la barra delle applicazioni di Windows.
+
 ## 0.1.21
 
 Ricerca avanzata per similarità, privacy, miniature WebP, ONNX/DirectML e rifiniture UI.

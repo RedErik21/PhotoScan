@@ -55,14 +55,14 @@ export async function mount(root, ctx) {
   }
 
   function updateHash() {
-    let hash = '#/organize';
-    if (focus?.kind === 'index') hash = '#/organize?tab=index';
+    let hash = '#/cleanup';
+    if (focus?.kind === 'index') hash = '#/cleanup?tab=index';
     else if (focus?.kind === 'duplicates') {
       const p = new URLSearchParams({ cat: 'duplicates', type: focus.type || 'exact' });
       if (focus.view) p.set('view', focus.view);
-      hash = `#/organize?${p}`;
+      hash = `#/cleanup?${p}`;
     } else if (focus?.kind === 'cleanup' && focus.cat) {
-      hash = `#/organize?cat=${encodeURIComponent(focus.cat)}`;
+      hash = `#/cleanup?cat=${encodeURIComponent(focus.cat)}`;
     }
     if (location.hash !== hash) history.replaceState(null, '', hash);
   }
@@ -199,7 +199,7 @@ export async function mount(root, ctx) {
 
     const totalText = s
       ? (s.total_bytes ? `Libera fino a ${formatBytes(s.total_bytes)}` : 'Archivio già pulito')
-      : 'Organizza e libera spazio';
+      : 'Libera spazio';
     const subText = s
       ? `${plural(s.total_files, 'file candidato', 'file candidati')} · Ogni file eliminato finisce nel Cestino di Windows, mai cancellato definitivamente.`
       : 'Calcolo dello spazio recuperabile in corso…';
