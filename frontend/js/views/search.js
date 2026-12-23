@@ -76,6 +76,7 @@ export async function mount(root, ctx) {
   let q = '', kind = '';
   let similarId = null;
   let yearFilter = '', personFilter = '';
+  let favFilter = false, gpsFilter = false, orientFilter = '';
   let results = [];                           // File per indice (sparso) della ricerca corrente, per il visualizzatore
   let grid = null;
   let pollTimer = null, debounceTimer = null, settleTimer = null;
@@ -158,6 +159,45 @@ export async function mount(root, ctx) {
     });
   }).catch(() => {});
 
+  const rerunActive = () => {
+    syncFilterButton();
+    if (similarId) runSimilar(similarId);
+    else if (q) runSearch(q);
+  };
+
+  const favToggleBtn = h('button', {
+    type: 'button',
+    class: 'search-filter-pill',
+    style: { cursor: 'pointer' },
+    onclick: () => {
+      favFilter = !favFilter;
+      favToggleBtn.style.background = favFilter ? 'var(--md-sys-color-primary-container)' : '';
+      favToggleBtn.style.color = favFilter ? 'var(--md-sys-color-on-primary-container)' : '';
+      rerunActive();
+    },
+  }, icon('favorite'), h('span', {}, 'Preferiti'));
+
+  const gpsToggleBtn = h('button', {
+    type: 'button',
+    class: 'search-filter-pill',
+    style: { cursor: 'pointer' },
+    onclick: () => {
+      gpsFilter = !gpsFilter;
+      gpsToggleBtn.style.background = gpsFilter ? 'var(--md-sys-color-primary-container)' : '';
+      gpsToggleBtn.style.color = gpsFilter ? 'var(--md-sys-color-on-primary-container)' : '';
+      rerunActive();
+    },
+  }, icon('location_on'), h('span', {}, 'Con GPS'));
+
+  const orientSelect = h('select', {
+    class: 'search-filter-select',
+    'aria-label': 'Orientamento',
+    onchange: () => { orientFilter = orientSelect.value; rerunActive(); },
+  },
+  h('option', { value: '' }, 'Ogni orientamento'),
+  h('option', { value: 'landscape' }, 'Orizzontali'),
+  h('option', { value: 'portrait' }, 'Verticali'));
+
   const filterDrawer = h('div', { id: 'search-filter-drawer', class: 'search-filter-drawer', 'aria-hidden': 'true' },
     h('div', { class: 'search-filter-drawer__inner' },
       h('div', { class: 'search-filter-card' },
@@ -166,10 +206,13 @@ export async function mount(root, ctx) {
           chips),
         h('div', { class: 'search-filter-group' },
           h('label', { class: 'search-filter-pill' }, icon('calendar_today'), yearInput),
-          h('label', { class: 'search-filter-pill' }, icon('face'), personSelect)))));
+          h('label', { class: 'search-filter-pill' }, icon('face'), personSelect),
+          h('label', { class: 'search-filter-pill' }, icon('crop_rotate'), orientSelect),
+          favToggleBtn,
+          gpsToggleBtn))));
 
   function syncFilterButton() {
-    const active = !!kind || !!yearFilter || !!personFilter;
+    const active = !!kind || !!yearFilter || !!personFilter || favFilter || gpsFilter || !!orientFilter;
     filterToggleBtn.classList.toggle('is-active', active || filtersOpen);
     filterToggleBtn.classList.toggle('has-filter', active);
     filterBtnLabel.textContent = KIND_LABELS[kind] || 'Filtri';
@@ -290,6 +333,9 @@ export async function mount(root, ctx) {
         const params = { q: text, limit, offset, kind: k, incerti: incerti ? 1 : 0 };
         if (yearFilter) params.year = yearFilter;
         if (personFilter) params.person_id = personFilter;
+        if (favFilter) params.favorite = 1;
+        if (gpsFilter) params.has_gps = 1;
+        if (orientFilter) params.orientation = orientFilter;
         const data = await api.get('/search', params, signal);
         setPreparing(false);
         return data;
@@ -351,6 +397,9 @@ export async function mount(root, ctx) {
       const params = { file_id: fid, limit, offset, kind };
       if (yearFilter) params.year = yearFilter;
       if (personFilter) params.person_id = personFilter;
+      if (favFilter) params.favorite = 1;
+      if (gpsFilter) params.has_gps = 1;
+      if (orientFilter) params.orientation = orientFilter;
       const data = await api.get('/search/similar', params, signal);
       if (my !== seq) throw new DOMException('Aborted', 'AbortError');
       data.items.forEach((f, i) => { results[offset + i] = f; });

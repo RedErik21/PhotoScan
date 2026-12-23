@@ -15,6 +15,7 @@ import { LANGUAGES, getLang, setLang, t } from './i18n.js';
 const MQ_MEDIUM = matchMedia('(min-width: 600px)');
 const MQ_EXPANDED = matchMedia('(min-width: 1024px)');
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
+const IS_REMOTE_CLIENT = !['localhost', '127.0.0.1', '::1', ''].includes(location.hostname);
 
 const THEME_ICON = { system: 'contrast', light: 'light_mode', dark: 'dark_mode' };
 const THEME_NEXT = { system: 'light', light: 'dark', dark: 'system' };
@@ -153,6 +154,141 @@ function openPageHelp() {
   dlg.addEventListener('closed', () => dlg.remove(), { once: true });
   document.body.append(dlg);
   dlg.show();
+}
+
+let lanActive = false;
+function syncLanButtons() {
+  document.querySelectorAll('.shell-lan-btn').forEach((btn) => {
+    btn.classList.toggle('is-active', lanActive);
+    btn.title = lanActive ? t('Accesso da smartphone attivo (clicca per gestire)') : t('Apri su smartphone (Wi-Fi di casa)');
+  });
+}
+
+async function openLanShareDialog() {
+  let info = { enabled: false, pin: '', url: '', qr_svg: '' };
+  try { info = await api.get('/network/lan-share'); } catch { /* ignora */ }
+  lanActive = !!info.enabled;
+  syncLanButtons();
+
+  const dlg = document.createElement('md-dialog');
+  dlg.setAttribute('aria-label', t('Apri su smartphone (Wi-Fi di casa)'));
+  const headline = h('div', { slot: 'headline', style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+    icon('qr_code_2'), h('span', {}, t('Apri su smartphone (Wi-Fi di casa)')));
+  const body = h('div', { slot: 'content', style: { display: 'grid', gap: '12px', maxWidth: '420px' } });
+  const actions = h('div', { slot: 'actions' });
+
+  let busy = false;
+  const render = () => {
+    const on = !!info.enabled;
+    const qrWrap = on && info.qr_svg
+      ? h('div', { style: { display: 'flex', justifyContent: 'center', padding: '12px', borderRadius: '12px', background: '#fff' } })
+      : null;
+    if (qrWrap) qrWrap.innerHTML = info.qr_svg;
+
+    body.replaceChildren(...[
+      h('p', { class: 'md-typescale-body-medium', style: { margin: 0 } },
+        on
+          ? 'Inquadra il QR code con la fotocamera del telefono (stessa rete Wi-Fi) oppure apri il link qui sotto:'
+          : 'Attiva un accesso temporaneo sulla Wi-Fi di casa protetto da PIN a 6 cifre (100% locale, si spegne automaticamente quando chiudi PhotoScan).'),
+      qrWrap,
+      on ? h('div', { style: { display: 'grid', gap: '4px', textAlign: 'center' } },
+        h('strong', { class: 'md-typescale-title-medium', style: { letterSpacing: '0.12em' } }, `PIN: ${info.pin}`),
+        h('code', { class: 'muted md-typescale-body-small', style: { overflowWrap: 'anywhere' } }, info.url)) : null,
+    ].filter(Boolean));
+
+    const toggleBtn = h('md-filled-tonal-button', {
+      disabled: busy,
+      onclick: async () => {
+        busy = true;
+        render();
+        try {
+          info = await api.post('/network/lan-share', { enabled: !on });
+          lanActive = !!info.enabled;
+          syncLanButtons();
+          showSnackbar(lanActive ? `Wi-Fi attivo · PIN ${info.pin}` : 'Accesso Wi-Fi disattivato.');
+        } catch (e) {
+          showSnackbar(e.message || 'Impossibile cambiare stato Wi-Fi.', { error: true });
+        } finally {
+          busy = false;
+          render();
+        }
+      },
+    }, icon(on ? 'wifi_off' : 'wifi', { slot: 'icon' }), on ? 'Disattiva' : 'Attiva Wi-Fi');
+
+    const copyBtn = on
+      ? h('md-text-button', {
+        onclick: () => navigator.clipboard?.writeText(info.url).then(() => showSnackbar('Link copiato!')),
+      }, icon('content_copy', { slot: 'icon' }), 'Copia link')
+      : null;
+
+    actions.replaceChildren(...[
+      copyBtn,
+      toggleBtn,
+      h('md-text-button', { onclick: () => dlg.close() }, t('Chiudi')),
+    ].filter(Boolean));
+  };
+
+  render();
+  dlg.append(headline, body, actions);
+  dlg.addEventListener('closed', () => dlg.remove(), { once: true });
+  document.body.append(dlg);
+  dlg.show();
+}
+
+function openLangDialog() {
+  const cur = getLang();
+  const dlg = document.createElement('md-dialog');
+  dlg.setAttribute('aria-label', t('Cambia lingua'));
+  const headline = h('div', { slot: 'headline', style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+    icon('translate'), h('span', {}, t('Cambia lingua')));
+  const list = h('div', {
+    slot: 'content',
+    style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px', minWidth: '300px' },
+  }, ...LANGUAGES.map((l) => h('button', {
+    type: 'button',
+    'data-no-i18n': '',
+    style: {
+      display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 12px',
+      borderRadius: '10px', cursor: 'pointer', textAlign: 'left',
+      border: '1px solid var(--md-sys-color-outline-variant)',
+      background: l.code === cur ? 'var(--md-sys-color-primary-container)' : 'transparent',
+      color: l.code === cur ? 'var(--md-sys-color-on-primary-container)' : 'var(--md-sys-color-on-surface)',
+      fontWeight: l.code === cur ? '600' : '400',
+    },
+    onclick: () => { dlg.close(); if (l.code !== cur) setLang(l.code); },
+  }, icon(l.code === cur ? 'check' : 'language'), h('span', {}, l.name))));
+  const actions = h('div', { slot: 'actions' },
+    h('md-text-button', { onclick: () => dlg.close() }, t('Chiudi')));
+  dlg.append(headline, list, actions);
+  dlg.addEventListener('closed', () => dlg.remove(), { once: true });
+  document.body.append(dlg);
+  dlg.show();
+}
+
+function buildQuickToolsPill(extraClass = '') {
+  const lanBtn = h('button', {
+    type: 'button',
+    class: `shell-tool-btn shell-lan-btn${lanActive ? ' is-active' : ''}`,
+    'aria-label': t('Apri su smartphone (Wi-Fi di casa)'),
+    title: t('Apri su smartphone (Wi-Fi di casa)'),
+    onclick: () => openLanShareDialog(),
+  }, icon('qr_code_2'));
+  const helpBtn = h('button', {
+    type: 'button',
+    class: 'shell-tool-btn',
+    'aria-label': t('Guida di questa pagina'),
+    title: t('Guida di questa pagina'),
+    onclick: () => openPageHelp(),
+  }, icon('help'));
+  const langBtn = h('button', {
+    type: 'button',
+    class: 'shell-tool-btn',
+    'aria-label': t('Cambia lingua'),
+    title: t('Cambia lingua'),
+    onclick: () => openLangDialog(),
+  }, icon('translate'));
+  return h('div', { class: `shell-tools-pill ${extraClass}`.trim(), role: 'group', 'aria-label': 'Strumenti rapidi' },
+    lanBtn, helpBtn, langBtn);
 }
 
 // Stato di navigazione per breakpoint: medio = rail (false) / estesa (true); espanso = estesa (true) / rail (false).
@@ -347,7 +483,7 @@ function refreshStepMarkers() {
 function buildTopbar() {
   eyebrowEl = h('span', { class: 'topbar-eyebrow' });
   titleEl = h('h1', { class: 'topbar-title' }, 'PhotoScan');
-  const brandCompact = h('img', { class: 'topbar-logo', src: 'favicon.svg', alt: '', width: 28, height: 28 });
+  const brandCompact = h('img', { class: 'topbar-logo', src: 'icon-192.png', alt: '', width: 30, height: 30 });
 
   searchField = h('input', {
     class: 'topbar-search-input', type: 'search', placeholder: 'Cerca nelle foto… es. «tramonto», «torta»',
@@ -377,51 +513,33 @@ function buildTopbar() {
   store.subscribe('theme', renderTheme);
   renderTheme(store.get('theme', 'system'));
 
-  const curLang = getLang();
-  const langMenu = h('md-menu', { anchor: 'shell-lang-btn', positioning: 'popover' },
-    ...LANGUAGES.map((l) => h('md-menu-item', {
-      'data-no-i18n': '',
-      selected: l.code === curLang,
-      onclick: () => { if (l.code !== curLang) setLang(l.code); },
-    },
-    icon(l.code === curLang ? 'check' : 'language', { slot: 'start' }),
-    h('div', { slot: 'headline' }, l.name))));
-  const langBtn = h('md-icon-button', {
-    id: 'shell-lang-btn',
-    'aria-label': t('Cambia lingua'),
-    'aria-haspopup': 'menu',
-    title: t('Cambia lingua'),
-    onclick: () => { langMenu.open = !langMenu.open; },
-  }, icon('translate'));
-  const langWrap = h('span', { class: 'topbar-lang-wrap' }, langBtn, langMenu);
-
   const menuItem = (href, ic, label, cls = '') => h('md-menu-item', { href, class: cls },
     icon(ic, { slot: 'start' }), h('div', { slot: 'headline' }, label));
-  const menu = h('md-menu', { anchor: 'shell-more-btn', positioning: 'popover' },
-    menuItem('#/people', 'face', 'Persone', 'menu-compact-only'),
+  const menuItems = [
+    !IS_REMOTE_CLIENT ? menuItem('#/people', 'face', 'Persone', 'menu-compact-only') : null,
     menuItem('#/places', 'map', 'Luoghi', 'menu-compact-only'),
     menuItem('#/stats', 'insights', 'Statistiche', 'menu-compact-only'),
-    menuItem('#/phone', 'smartphone', 'Telefono', 'menu-compact-only'),
+    IS_REMOTE_CLIENT ? menuItem('#/cleanup', 'cleaning_services', 'Libera spazio', 'menu-compact-only') : null,
+    !IS_REMOTE_CLIENT ? menuItem('#/phone', 'smartphone', 'Telefono', 'menu-compact-only') : null,
+    h('md-menu-item', { class: 'menu-compact-only', onclick: () => { menu.open = false; openLangDialog(); } },
+      icon('translate', { slot: 'start' }), h('div', { slot: 'headline' }, t('Cambia lingua'))),
+    h('md-menu-item', { class: 'menu-compact-only', onclick: () => { menu.open = false; openPageHelp(); } },
+      icon('help', { slot: 'start' }), h('div', { slot: 'headline' }, t('Guida di questa pagina'))),
     menuItem('#/settings', 'settings', 'Impostazioni'),
-    menuItem('#/help', 'help', 'Aiuto e scorciatoie'),
+    menuItem('#/help', 'menu_book', 'Aiuto e scorciatoie'),
     h('md-menu-item', { class: 'nav-support', onclick: () => openSupportDialog() },
-      icon('favorite', { slot: 'start', filled: true }), h('div', { slot: 'headline' }, 'Aiuta lo Sviluppatore')));
+      icon('favorite', { slot: 'start', filled: true }), h('div', { slot: 'headline' }, 'Aiuta lo Sviluppatore')),
+  ].filter(Boolean);
+  const menu = h('md-menu', { anchor: 'shell-more-btn', positioning: 'popover' }, ...menuItems);
   const more = h('md-icon-button', {
     id: 'shell-more-btn', 'aria-label': 'Altre opzioni', 'aria-haspopup': 'menu', title: 'Altre opzioni',
     onclick: () => { menu.open = !menu.open; },
   }, icon('more_vert'));
 
-  const pageHelpBtn = h('md-icon-button', {
-    id: 'shell-page-help-btn',
-    'aria-label': t('Guida di questa pagina'),
-    title: t('Guida di questa pagina'),
-    onclick: () => openPageHelp(),
-  }, icon('help'));
-
   return h('header', { class: 'app-topbar' },
     h('div', { class: 'topbar-heading' }, brandCompact, h('div', { class: 'topbar-titles' }, eyebrowEl, titleEl)),
     search,
-    h('div', { class: 'topbar-actions' }, chip, pageHelpBtn, langWrap, themeBtnCompact, more, menu));
+    h('div', { class: 'topbar-actions' }, chip, buildQuickToolsPill(), themeBtnCompact, more, menu));
 }
 
 function renderTheme(mode) {
@@ -660,23 +778,29 @@ export async function mountShell(appEl) {
   banner = buildBanner();
   nasBanner = buildNasBanner();
   const sideNav = buildSideNav();
-  const bottomItems = [...navItems.filter((i) => i.primary).slice(0, 4), organizeEntry];
+  const fifthBottom = IS_REMOTE_CLIENT
+    ? (navItems.find((i) => i.id === 'people') || organizeEntry)
+    : organizeEntry;
+  const bottomItems = [...navItems.filter((i) => i.primary).slice(0, 4), fifthBottom];
   const bottomNav = h('nav', { class: 'app-bottombar', 'aria-label': 'Navigazione principale' },
     bottomItems.map((i) => navLink(i, { short: true })));
 
-  const floatingHelpBtn = h('md-icon-button', {
-    class: 'shell-floating-help',
-    'aria-label': t('Guida di questa pagina'),
-    title: t('Guida di questa pagina'),
-    onclick: () => openPageHelp(),
-  }, icon('help'));
+  const floatingTools = buildQuickToolsPill('shell-floating-tools');
 
-  shell = h('div', { class: 'app-shell', 'data-size': 'compact', 'data-nav': 'bottom' },
+  shell = h('div', {
+    class: 'app-shell',
+    'data-size': 'compact',
+    'data-nav': 'bottom',
+    'data-client': IS_REMOTE_CLIENT ? 'remote' : 'local',
+  },
     skip,
     sideNav,
     h('div', { class: 'app-main' }, buildTopbar(), banner, nasBanner, buildFlowBar(), outlet),
-    floatingHelpBtn,
+    floatingTools,
     bottomNav);
+  if (!IS_REMOTE_CLIENT) {
+    api.get('/network/lan-share').then((r) => { lanActive = !!r?.enabled; syncLanButtons(); }).catch(() => {});
+  }
   appEl.replaceChildren(shell);
 
   bindShortcuts();

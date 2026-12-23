@@ -121,3 +121,126 @@ def network_test():
     except OSError as e:
         return {"blocked": False, "message": f"Connessione non riuscita ma NON fermata dal blocco: {e}"}
     return {"blocked": False, "message": "Attenzione: la connessione è riuscita, il blocco non è attivo."}
+
+
+# ------------------------------------------------------------ Condivisione Wi-Fi locale (opt-in, PIN temporaneo + listener on-demand)
+import secrets as _secrets
+import threading as _threading
+
+_lan_lock = _threading.Lock()
+_lan_state = {"enabled": False, "pin": "", "port": 0, "server": None, "thread": None}
+
+
+def _local_lan_ip() -> str:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+        finally:
+            s.close()
+        if ip and not ip.startswith("127."):
+            return ip
+    except OSError:
+        pass
+    try:
+        ip = socket.gethostbyname(socket.gethostname())
+        if ip and not ip.startswith("127."):
+            return ip
+    except OSError:
+        pass
+    return "127.0.0.1"
+
+
+def _pick_lan_port(start: int = 8766) -> int:
+    for port in range(start, start + 30):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("0.0.0.0", port))
+                return port
+            except OSError:
+                continue
+    raise HTTPException(500, "Nessuna porta di rete libera per la condivisione Wi-Fi.")
+
+
+def _stop_lan_server_locked() -> None:
+    srv = _lan_state.get("server")
+    if srv is not None:
+        try:
+            srv.should_exit = True
+        except Exception:
+            pass
+    _lan_state["server"] = None
+    _lan_state["thread"] = None
+    _lan_state["port"] = 0
+    _lan_state["enabled"] = False
+    _lan_state["pin"] = ""
+
+
+def _start_lan_server_locked(base_port: int) -> None:
+    import asyncio
+    import uvicorn
+    from .app import app as fastapi_app
+
+    _stop_lan_server_locked()
+    port = _pick_lan_port(base_port + 1 if base_port else 8766)
+    pin = f"{_secrets.randbelow(1000000):06d}"
+    cfg = uvicorn.Config(fastapi_app, host="0.0.0.0", port=port, log_level="warning", access_log=False)
+    srv = uvicorn.Server(cfg)
+    srv.install_signal_handlers = lambda: None  # gira in thread secondario
+
+    def _run() -> None:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            loop.run_until_complete(srv.serve())
+        except Exception:
+            pass
+        finally:
+            loop.close()
+
+    t = _threading.Thread(target=_run, daemon=True, name="fotoscan-lan-share")
+    _lan_state.update(enabled=True, pin=pin, port=port, server=srv, thread=t)
+    t.start()
+
+
+def lan_share_info() -> dict:
+    with _lan_lock:
+        return {"enabled": _lan_state["enabled"], "pin": _lan_state["pin"], "port": _lan_state["port"]}
+
+
+@router.get("/network/lan-share")
+def get_lan_share(request: Request):
+    from ..qr import qr_svg
+
+    with _lan_lock:
+        enabled = bool(_lan_state["enabled"])
+        pin = _lan_state["pin"] if enabled else ""
+        port = _lan_state["port"] or (request.url.port or 8765)
+    ip = _local_lan_ip()
+    url = f"http://{ip}:{port}/?pin={pin}" if enabled else ""
+    qr = ""
+    if url:
+        try:
+            qr = qr_svg(url, module_px=6, border=3)
+        except Exception:
+            qr = ""
+    return {
+        "enabled": enabled,
+        "pin": pin,
+        "ip": ip,
+        "port": port,
+        "url": url,
+        "qr_svg": qr,
+    }
+
+
+@router.post("/network/lan-share")
+def set_lan_share(body: dict, request: Request):
+    enabled = bool(body.get("enabled", False))
+    with _lan_lock:
+        if enabled:
+            _start_lan_server_locked(request.url.port or 8765)
+        else:
+            _stop_lan_server_locked()
+    return get_lan_share(request)

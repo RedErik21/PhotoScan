@@ -96,7 +96,62 @@ export async function mountSection(container) {
   let testing = false;
 
   const statusSlot = h('div', { class: 'net-group' });
+  const lanSlot = h('div', { class: 'net-group' });
   const expectedSlot = h('div', { class: 'net-group' });
+  let lanData = null;
+  let lanBusy = false;
+
+  async function loadLan() {
+    try {
+      lanData = await api.get('/network/lan-share');
+      if (!disposed) renderLan();
+    } catch { /* ignora */ }
+  }
+
+  async function toggleLan(enable) {
+    if (lanBusy) return;
+    lanBusy = true;
+    renderLan();
+    try {
+      lanData = await api.post('/network/lan-share', { enabled: enable });
+      showSnackbar(enable ? `Accesso Wi-Fi attivo · PIN: ${lanData.pin}` : 'Accesso Wi-Fi disattivato.');
+    } catch (e) {
+      showSnackbar(e.message || 'Errore condivisione Wi-Fi.', { error: true });
+    } finally {
+      lanBusy = false;
+      if (!disposed) renderLan();
+    }
+  }
+
+  function renderLan() {
+    if (!lanData) return;
+    const on = !!lanData.enabled;
+    const qrBox = on && lanData.qr_svg
+      ? h('div', { style: { width: '180px', padding: '10px', borderRadius: '12px', background: '#fff' } })
+      : null;
+    if (qrBox) qrBox.innerHTML = lanData.qr_svg;
+    lanSlot.replaceChildren(
+      h('h2', { class: 'net-group__title' }, 'Accesso da smartphone (Wi-Fi di casa)'),
+      h('div', { class: 'net-card' },
+        h('p', { class: 'md-typescale-body-medium', style: { margin: '0 0 10px' } },
+          'Abilita temporaneamente la visualizzazione del tuo archivio da smartphone o tablet sulla stessa rete Wi-Fi (100% locale, protetto da PIN a 6 cifre, si spegne automaticamente al riavvio).'),
+        on
+          ? h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px', marginBottom: '12px' } },
+            qrBox,
+            h('div', { style: { display: 'grid', gap: '6px' } },
+              h('div', { class: 'md-typescale-title-medium' }, `PIN temporaneo: ${lanData.pin}`),
+              h('code', { class: 'net-mono' }, lanData.url)))
+          : null,
+        h('div', { class: 'net-actions' },
+          h('md-filled-tonal-button', { disabled: lanBusy, onclick: () => toggleLan(!on) },
+            icon(on ? 'wifi_off' : 'wifi', { slot: 'icon' }),
+            on ? 'Disattiva accesso Wi-Fi' : 'Attiva accesso Wi-Fi con PIN'),
+          on
+            ? h('md-outlined-button', {
+              onclick: () => { navigator.clipboard?.writeText(lanData.url).then(() => showSnackbar('Link copiato!')); },
+            }, icon('content_copy', { slot: 'icon' }), 'Copia link')
+            : null)));
+  }
   const logSlot = h('div', { class: 'net-group' });
   container.replaceChildren(skeletonList(4));
 
@@ -278,11 +333,13 @@ export async function mountSection(container) {
     expectedSlot.replaceChildren(...renderExpected());
     logSlot.replaceChildren(...renderLog());
     if (!container.contains(statusSlot)) {
-      container.replaceChildren(statusSlot, logSlot, expectedSlot, renderOutside());
+      container.replaceChildren(statusSlot, lanSlot, logSlot, expectedSlot, renderOutside());
     }
+    renderLan();
   }
 
   load();
+  loadLan();
 
   return {
     destroy() { disposed = true; clearTimeout(timer); },

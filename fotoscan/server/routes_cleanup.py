@@ -327,3 +327,76 @@ def cleanup_restore(conn: sqlite3.Connection = Depends(deps.get_db)):
         "skipped_exists": res["skipped_exists"],
         "errors": res["errors"],
     }
+
+
+@router.get("/cleanup/blurry")
+def cleanup_blurry(
+    limit: int = Query(120, ge=1, le=500),
+    blur_thr: float = Query(38.0, ge=5.0, le=300.0),
+    dark_thr: float = Query(24.0, ge=5.0, le=80.0),
+    conn: sqlite3.Connection = Depends(deps.get_db),
+):
+    """Individua foto sfocate/mosse (bassa varianza di Laplaciano) o troppo scure usando le miniature in cache."""
+    import numpy as np
+    from PIL import Image
+    from pathlib import Path
+
+    cfg = deps.get_cfg()
+    thumbs_dir = Path(cfg.thumbs_dir)
+    # Mappa rapida file_id -> prima miniatura disponibile in cache (WebP o JPEG)
+    thumb_map: dict[int, Path] = {}
+    if thumbs_dir.is_dir():
+        try:
+            with os.scandir(thumbs_dir) as it:
+                for entry in it:
+                    if not entry.is_file():
+                        continue
+                    head = entry.name.split("_", 1)[0]
+                    if head.isdigit():
+                        fid = int(head)
+                        if fid not in thumb_map:
+                            thumb_map[fid] = Path(entry.path)
+        except OSError:
+            pass
+
+    rows = conn.execute(
+        deps.SELECT_FILE
+        + "WHERE f.kind='image' AND COALESCE(p.is_dup,0)=0 ORDER BY f.date_taken DESC, f.id DESC LIMIT 2500"
+    ).fetchall()
+
+    bad: list[dict] = []
+    checked = 0
+    deadline = time.monotonic() + 3.5
+    for r in rows:
+        if time.monotonic() > deadline or len(bad) >= limit:
+            break
+        tp = thumb_map.get(r["id"])
+        if tp is None:
+            continue
+        try:
+            with Image.open(tp) as im:
+                g = np.asarray(im.convert("L").resize((128, 128)), dtype=np.float32)
+            checked += 1
+            luma = float(g.mean())
+            # Laplaciano discreto 4-connesso: misura nitidezza dei bordi
+            lap = (
+                -4.0 * g[1:-1, 1:-1]
+                + g[:-2, 1:-1] + g[2:, 1:-1] + g[1:-1, :-2] + g[1:-1, 2:]
+            )
+            sharp = float(lap.var())
+            issue = None
+            if luma < dark_thr:
+                issue = "scura"
+            elif sharp < blur_thr:
+                issue = "sfocata"
+            if issue:
+                d = deps.file_to_dict(r)
+                d["issue"] = issue
+                d["sharpness"] = round(sharp, 1)
+                d["luma"] = round(luma, 1)
+                bad.append(d)
+        except Exception:
+            continue
+
+    bad.sort(key=lambda x: (0 if x["issue"] == "scura" else 1, x["sharpness"]))
+    return {"total": len(bad), "checked": checked, "items": bad}

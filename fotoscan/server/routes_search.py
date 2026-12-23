@@ -193,8 +193,9 @@ def _embedding_matrix(conn) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _candidate_mask(conn, ids: np.ndarray, is_video: np.ndarray, kind: str,
-                    person_id: int | None = None, year: int | None = None) -> np.ndarray:
-    """File ammessi: senza duplicati (is_dup>0), tipo, persona e anno opzionali."""
+                    person_id: int | None = None, year: int | None = None,
+                    favorite: bool = False, has_gps: bool = False, orientation: str = "") -> np.ndarray:
+    """File ammessi: senza duplicati (is_dup>0), tipo, persona, anno, preferiti, GPS e orientamento opzionali."""
     mask = np.ones(len(ids), dtype=bool)
     dup = [r[0] for r in conn.execute("SELECT file_id FROM plan WHERE is_dup>0")]
     if dup:
@@ -213,6 +214,26 @@ def _candidate_mask(conn, ids: np.ndarray, is_video: np.ndarray, kind: str,
         if not yids:
             return np.zeros(len(ids), dtype=bool)
         mask &= np.isin(ids, np.asarray(yids, dtype=np.int64))
+    if favorite:
+        fids = [r[0] for r in conn.execute("SELECT file_id FROM favorites")]
+        if not fids:
+            return np.zeros(len(ids), dtype=bool)
+        mask &= np.isin(ids, np.asarray(fids, dtype=np.int64))
+    if has_gps:
+        gids = [r[0] for r in conn.execute("SELECT id FROM files WHERE lat IS NOT NULL AND lon IS NOT NULL")]
+        if not gids:
+            return np.zeros(len(ids), dtype=bool)
+        mask &= np.isin(ids, np.asarray(gids, dtype=np.int64))
+    if orientation == "portrait":
+        oids = [r[0] for r in conn.execute("SELECT id FROM files WHERE height > width AND width > 0")]
+        if not oids:
+            return np.zeros(len(ids), dtype=bool)
+        mask &= np.isin(ids, np.asarray(oids, dtype=np.int64))
+    elif orientation == "landscape":
+        oids = [r[0] for r in conn.execute("SELECT id FROM files WHERE width >= height AND width > 0")]
+        if not oids:
+            return np.zeros(len(ids), dtype=bool)
+        mask &= np.isin(ids, np.asarray(oids, dtype=np.int64))
     return mask
 
 
@@ -287,7 +308,8 @@ def _metadata_match_ids(conn, text: str) -> set[int]:
     for sql in (
         "SELECT id FROM files WHERE name LIKE ? COLLATE NOCASE OR path LIKE ? COLLATE NOCASE",
         "SELECT DISTINCT ai.file_id FROM album_items ai JOIN albums a ON a.id=ai.album_id WHERE a.name LIKE ? COLLATE NOCASE",
-        "SELECT DISTINCT f.file_id FROM faces f JOIN people p ON p.id=f.person_id WHERE p.name LIKE ? COLLATE NOCASE",
+        "SELECT DISTINCT f.file_id FROM faces f JOIN persons p ON p.id=f.person_id WHERE p.name LIKE ? COLLATE NOCASE",
+        "SELECT file_id FROM file_notes WHERE note LIKE ? COLLATE NOCASE OR tags LIKE ? COLLATE NOCASE",
     ):
         try:
             params = (like, like) if sql.count("?") == 2 else (like,)
@@ -307,6 +329,9 @@ def search(
     incerti: bool = Query(False),  # True: include anche i risultati "possibile" (sotto LEVEL_GOOD)
     person_id: int | None = Query(None, ge=1),
     year: int | None = Query(None, ge=1900, le=2100),
+    favorite: bool = Query(False),
+    has_gps: bool = Query(False),
+    orientation: str = Query(""),
     conn=Depends(deps.get_db),
 ):
     text = " ".join(q.split()).lower()
@@ -325,7 +350,8 @@ def search(
         raise HTTPException(409, "Le foto sono state analizzate con un altro modello: rifai l'analisi "
                                  "(Impostazioni > Modello AI) prima di cercare.")
     scores = mat @ qv
-    mask = _candidate_mask(conn, ids, is_video, kind, person_id=person_id, year=year)
+    mask = _candidate_mask(conn, ids, is_video, kind, person_id=person_id, year=year,
+                           favorite=favorite, has_gps=has_gps, orientation=orientation)
     if not mask.any():
         return {"total": 0, "items": []}
     thr = search_thresholds()
@@ -367,6 +393,9 @@ def search_similar(
     kind: str = Query(""),
     person_id: int | None = Query(None, ge=1),
     year: int | None = Query(None, ge=1900, le=2100),
+    favorite: bool = Query(False),
+    has_gps: bool = Query(False),
+    orientation: str = Query(""),
     conn=Depends(deps.get_db),
 ):
     """Trova foto/video visivamente simili a `file_id` usando la matrice degli embedding gia' calcolati."""
@@ -380,7 +409,8 @@ def search_similar(
         raise HTTPException(404, "Questo file non ha ancora un'impronta visiva: avvia prima l'analisi.")
     qv = mat[int(pos[0])]
     scores = mat @ qv
-    mask = _candidate_mask(conn, ids, is_video, kind, person_id=person_id, year=year) & (ids != file_id)
+    mask = _candidate_mask(conn, ids, is_video, kind, person_id=person_id, year=year,
+                           favorite=favorite, has_gps=has_gps, orientation=orientation) & (ids != file_id)
     if not mask.any():
         return {"total": 0, "items": [], "source_id": file_id}
     cand = np.flatnonzero(mask & (scores >= 0.45))

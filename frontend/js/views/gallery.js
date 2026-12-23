@@ -245,9 +245,93 @@ export async function mount(root, ctx) {
   const actions = [
     { id: 'favorite', icon: 'favorite', label: 'Aggiungi ai preferiti', text: 'Preferito', run: toggleFavoriteSelection },
     { id: 'album', icon: 'photo_album', label: 'Aggiungi ad album', text: 'Album', run: addToAlbum },
+    { id: 'compare', icon: 'compare', label: 'Confronta 2 foto affiancate', text: 'Confronta', run: compareSelection },
+    { id: 'zip', icon: 'folder_zip', label: 'Esporta selezione in ZIP', text: 'Esporta ZIP', run: exportSelectionZip },
+    { id: 'fixdate', icon: 'edit_calendar', label: 'Correggi data nel catalogo', text: 'Data', run: fixSelectionDate },
     { id: 'day', icon: 'calendar_today', label: 'Seleziona tutto il giorno', text: 'Tutto il giorno', run: selectWholeDay },
     { id: 'trash', icon: 'delete', label: 'Sposta nel Cestino', text: 'Cestino', run: trashSelection },
   ];
+
+  function compareSelection() {
+    const ids = [...selection.ids()];
+    if (ids.length !== 2) {
+      showSnackbar('Seleziona esattamente 2 foto per confrontarle affiancate.');
+      return;
+    }
+    let zoom = 1;
+    const imgA = h('img', { src: `/api/files/${ids[0]}/display?max=1600`, style: { width: '100%', height: '100%', objectFit: 'contain', transition: 'transform 160ms ease', transformOrigin: 'center' } });
+    const imgB = h('img', { src: `/api/files/${ids[1]}/display?max=1600`, style: { width: '100%', height: '100%', objectFit: 'contain', transition: 'transform 160ms ease', transformOrigin: 'center' } });
+    const applyZoom = () => {
+      imgA.style.transform = `scale(${zoom})`;
+      imgB.style.transform = `scale(${zoom})`;
+    };
+    const modal = h('div', {
+      role: 'dialog',
+      'aria-modal': 'true',
+      style: {
+        position: 'fixed', inset: '0', zIndex: '9999',
+        background: 'rgba(10,10,14,0.95)', color: '#fff',
+        display: 'flex', flexDirection: 'column', padding: '16px', gap: '12px',
+      },
+    },
+    h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' } },
+      h('strong', { class: 'md-typescale-title-medium' }, 'Confronto affiancato (zoom sincronizzato)'),
+      h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+        h('md-outlined-button', { onclick: () => { zoom = Math.max(1, zoom / 1.4); applyZoom(); } }, icon('zoom_out', { slot: 'icon' }), '−'),
+        h('md-outlined-button', { onclick: () => { zoom = 1; applyZoom(); } }, '100%'),
+        h('md-outlined-button', { onclick: () => { zoom = Math.min(4, zoom * 1.4); applyZoom(); } }, icon('zoom_in', { slot: 'icon' }), '+'),
+        h('md-filled-tonal-button', { onclick: () => modal.remove() }, icon('close', { slot: 'icon' }), 'Chiudi'))),
+    h('div', { style: { flex: '1', minHeight: '0', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' } },
+      h('div', { style: { overflow: 'hidden', borderRadius: '12px', background: '#16161d', display: 'flex', alignItems: 'center', justifyContent: 'center' } }, imgA),
+      h('div', { style: { overflow: 'hidden', borderRadius: '12px', background: '#16161d', display: 'flex', alignItems: 'center', justifyContent: 'center' } }, imgB)));
+    document.body.append(modal);
+  }
+
+  async function exportSelectionZip() {
+    const ids = [...selection.ids()];
+    if (!ids.length) return;
+    const clean = window.confirm('Vuoi rimuovere i metadati EXIF e GPS (modalità privacy) dalle immagini nello ZIP?\n\nOK = Senza metadati (privacy)\nAnnulla = Mantieni originali');
+    showSnackbar('Preparazione archivio ZIP…');
+    try {
+      const resp = await fetch('/api/files/export-zip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_ids: ids, clean, name: 'PhotoScan_selezione' }),
+      });
+      if (!resp.ok) throw new Error('Esportazione ZIP non riuscita.');
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = clean ? 'PhotoScan_selezione_privacy.zip' : 'PhotoScan_selezione.zip';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      showSnackbar(`Esportati ${ids.length} file in ZIP.`);
+    } catch (e) {
+      showSnackbar(e.message || 'Errore durante l’esportazione ZIP.', { error: true });
+    }
+  }
+
+  async function fixSelectionDate() {
+    const ids = [...selection.ids()];
+    if (!ids.length) return;
+    const raw = window.prompt('Inserisci nuova data (AAAA-MM-GG o AAAA-MM-GG HH:MM) oppure uno spostamento in ore (es. +2 o -3):', '');
+    if (!raw || !raw.trim()) return;
+    const s = raw.trim();
+    const payload = /^[+-]\d+(\.\d+)?$/.test(s)
+      ? { file_ids: ids, shift_hours: Number(s) }
+      : { file_ids: ids, date_taken: s };
+    try {
+      const r = await api.post('/files/fix-date', payload);
+      showSnackbar(`Data aggiornata per ${r.updated || 0} file nel catalogo.`);
+      selection.clear();
+      load();
+    } catch (e) {
+      showSnackbar(e.message || 'Impossibile aggiornare la data.', { error: true });
+    }
+  }
   const bulkBar = selectionBar(bar, { selection, actions });
   const unsubSelection = selection.subscribe(() => syncTiles());
 

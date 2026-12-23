@@ -112,6 +112,12 @@
   font-size: 20px;
 }
 
+@media (max-width: 599px) {
+  .gallery-head { padding: var(--sp-2) var(--sp-3); gap: var(--sp-1); }
+  .gallery-head-row { gap: var(--sp-1) var(--sp-2); min-height: 36px; }
+  .gallery-density { display: none; }
+}
+
 .gallery-broken-wrap {
   display: inline-flex;
   align-items: center;

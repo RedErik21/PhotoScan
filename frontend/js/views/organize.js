@@ -20,6 +20,7 @@ const FOCUS_TITLES = {
   screenshots: 'Screenshot',
   documents: 'Documenti e scontrini',
   large_photos: 'Foto pesanti',
+  blurry: 'Foto sfocate o scure',
 };
 
 export async function mount(root, ctx) {
@@ -195,6 +196,17 @@ export async function mount(root, ctx) {
         cta: 'Rivedi foto',
         onOpen: () => openFocus({ kind: 'cleanup', cat: 'large_photos' }),
       },
+      {
+        id: 'blurry',
+        icon: 'blur_on',
+        tone: 'warm',
+        title: 'Foto sfocate o scure',
+        desc: 'Analisi locale di nitidezza e luminosità per individuare subito scatti mossi o venuti male.',
+        bytes: 0,
+        meta: 'Scansione rapida',
+        cta: 'Analizza nitidezza',
+        onOpen: () => openFocus({ kind: 'blurry' }),
+      },
     ];
 
     const totalText = s
@@ -262,6 +274,52 @@ export async function mount(root, ctx) {
     try {
       let mod;
       let subCtx = { ...ctx, signal: myAc.signal, navigate: subNavigate };
+      if (f.kind === 'blurry') {
+        bodyHost.replaceChildren(h('div', { class: 'card', style: { padding: '20px' } },
+          h('md-linear-progress', { indeterminate: true }),
+          h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Analisi nitidezza e luminosità in corso…')));
+        const data = await api.get('/cleanup/blurry', { limit: 120 }, myAc.signal);
+        if (!alive || my !== seq) return;
+        const sel = new Set();
+        const renderBlurry = () => {
+          const items = data.items || [];
+          const btnTrash = h('md-filled-button', {
+            disabled: !sel.size,
+            onclick: async () => {
+              if (!window.confirm(`Spostare ${sel.size} foto nel Cestino del sistema?`)) return;
+              await api.post('/cleanup/trash', { file_ids: [...sel], confirm: true });
+              data.items = data.items.filter((x) => !sel.has(x.id));
+              sel.clear();
+              renderBlurry();
+            },
+          }, icon('delete', { slot: 'icon' }), `Cestina selezionate (${sel.size})`);
+          bodyHost.replaceChildren(
+            h('div', { style: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '16px' } },
+              h('p', { class: 'muted', style: { margin: 0 } },
+                `Trovate ${formatNumber(items.length)} foto sfocate o troppo scure (su ${formatNumber(data.checked || 0)} analizzate).`),
+              btnTrash),
+            items.length
+              ? h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '12px' } },
+                ...items.map((it) => {
+                  const on = sel.has(it.id);
+                  return h('div', {
+                    class: 'card',
+                    style: {
+                      padding: '8px', cursor: 'pointer', position: 'relative',
+                      outline: on ? '2px solid var(--md-sys-color-primary)' : 'none',
+                    },
+                    onclick: () => { if (sel.has(it.id)) sel.delete(it.id); else sel.add(it.id); renderBlurry(); },
+                  },
+                  h('img', { src: `/api/files/${it.id}/thumb?size=256`, alt: it.name, loading: 'lazy', style: { width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: '8px', display: 'block' } }),
+                  h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px', gap: '4px' } },
+                    h('span', { class: 'md-typescale-label-small' }, it.issue === 'scura' ? 'Troppo scura' : 'Sfocata'),
+                    h('span', { class: 'muted md-typescale-label-small' }, on ? '✓' : '')));
+                }))
+              : h('p', { class: 'muted' }, 'Nessuna foto sfocata o troppo scura rilevata!'));
+        };
+        renderBlurry();
+        return;
+      }
       if (f.kind === 'index') {
         mod = await import('./indexing.js');
         subCtx = { ...subCtx, path: '/index', query: ctx.query || {} };

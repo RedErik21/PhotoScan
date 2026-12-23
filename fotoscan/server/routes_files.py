@@ -496,3 +496,74 @@ def broken_remove(body: dict = Body(...), conn: sqlite3.Connection = Depends(dep
         conn.executemany("DELETE FROM files WHERE id=?", [(i,) for i in ids])
         conn.commit()
     return {"removed": len(ids), "recovered": len(ritrovati), "skipped": len(saltati)}
+
+
+@router.get("/files/{fid}/notes")
+def get_file_notes(fid: int, conn: sqlite3.Connection = Depends(deps.get_db)):
+    row = conn.execute("SELECT note, tags FROM file_notes WHERE file_id=?", (fid,)).fetchone()
+    return {"file_id": fid, "note": row["note"] if row else "", "tags": row["tags"] if row else ""}
+
+
+@router.put("/files/{fid}/notes")
+def put_file_notes(fid: int, body: dict = Body(...), conn: sqlite3.Connection = Depends(deps.get_db)):
+    if not conn.execute("SELECT 1 FROM files WHERE id=?", (fid,)).fetchone():
+        raise HTTPException(404, "File non trovato")
+    note = str(body.get("note") or "").strip()[:2000]
+    tags = str(body.get("tags") or "").strip()[:500]
+    if not note and not tags:
+        conn.execute("DELETE FROM file_notes WHERE file_id=?", (fid,))
+    else:
+        conn.execute(
+            "INSERT INTO file_notes(file_id, note, tags) VALUES(?,?,?) "
+            "ON CONFLICT(file_id) DO UPDATE SET note=excluded.note, tags=excluded.tags",
+            (fid, note, tags),
+        )
+    conn.commit()
+    return {"file_id": fid, "note": note, "tags": tags}
+
+
+@router.post("/files/fix-date")
+def fix_files_date(body: dict = Body(...), conn: sqlite3.Connection = Depends(deps.get_db)):
+    """Corregge o sposta la data nel catalogo (sola lettura su disco) e toglie il flag data_incerta."""
+    raw_ids = body.get("file_ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise HTTPException(400, "Indica almeno un file.")
+    ids = [int(x) for x in raw_ids[:2000]]
+    date_taken = body.get("date_taken")
+    shift_hours = body.get("shift_hours")
+    updated = 0
+    if date_taken:
+        s = str(date_taken).strip().replace("T", " ")
+        if len(s) == 10:
+            s = s + " 12:00:00"
+        elif len(s) == 16:
+            s = s + ":00"
+        try:
+            dt = datetime.fromisoformat(s)
+        except ValueError:
+            raise HTTPException(400, "Formato data non valido (usa AAAA-MM-GG o AAAA-MM-GG HH:MM).") from None
+        iso = dt.strftime("%Y-%m-%d %H:%M:%S")
+        marks = ",".join("?" * len(ids))
+        cur = conn.execute(f"UPDATE files SET date_taken=?, data_incerta=0 WHERE id IN ({marks})", [iso, *ids])
+        updated = cur.rowcount
+    elif shift_hours is not None:
+        try:
+            delta = timedelta(hours=float(shift_hours))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Spostamento ore non valido.") from None
+        marks = ",".join("?" * len(ids))
+        rows = conn.execute(f"SELECT id, date_taken FROM files WHERE id IN ({marks})", ids).fetchall()
+        for r in rows:
+            if not r["date_taken"]:
+                continue
+            try:
+                dt = datetime.fromisoformat(str(r["date_taken"]).replace("T", " ")[:19]) + delta
+                conn.execute("UPDATE files SET date_taken=?, data_incerta=0 WHERE id=?",
+                             (dt.strftime("%Y-%m-%d %H:%M:%S"), r["id"]))
+                updated += 1
+            except ValueError:
+                continue
+    else:
+        raise HTTPException(400, "Specifica 'date_taken' oppure 'shift_hours'.")
+    conn.commit()
+    return {"updated": updated}

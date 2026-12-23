@@ -111,9 +111,33 @@ class LocalOnlyMiddleware:
             return
         headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
         host = headers.get("host", "")
+        hname = _hostname(host)
         reason = None
-        if _hostname(host) not in LOCAL_HOSTS:
-            reason = "Host non consentito."
+        set_pin_cookie = None
+        if hname not in LOCAL_HOSTS:
+            # Condivisione Wi-Fi locale opt-in con PIN temporaneo (solo IP privati RFC1918)
+            from .routes_network import lan_share_info
+            import ipaddress
+            info = lan_share_info()
+            is_private = False
+            try:
+                is_private = ipaddress.ip_address(hname.strip("[]")).is_private
+            except ValueError:
+                is_private = False
+            if info.get("enabled") and info.get("pin") and is_private:
+                from urllib.parse import parse_qs
+                qs = parse_qs(scope.get("query_string", b"").decode("latin-1"))
+                q_pin = (qs.get("pin") or [""])[0]
+                cookies = dict(
+                    p.strip().split("=", 1) for p in headers.get("cookie", "").split(";") if "=" in p
+                )
+                c_pin = cookies.get("fs_lan_pin", "")
+                if q_pin == info["pin"]:
+                    set_pin_cookie = info["pin"]
+                elif c_pin != info["pin"]:
+                    reason = "PIN di accesso Wi-Fi mancante o non valido."
+            else:
+                reason = "Host non consentito."
         else:
             origin = headers.get("origin")
             if origin is not None and (scope["type"] == "websocket" or scope.get("method", "GET") not in SAFE_METHODS):
@@ -124,7 +148,16 @@ class LocalOnlyMiddleware:
                 if not same:
                     reason = "Origine non consentita."
         if reason is None:
-            await self.app(scope, receive, send)
+            if set_pin_cookie and scope["type"] == "http":
+                async def send_with_cookie(message):
+                    if message["type"] == "http.response.start":
+                        hdrs = list(message.get("headers", []))
+                        hdrs.append((b"set-cookie", f"fs_lan_pin={set_pin_cookie}; Path=/; HttpOnly; SameSite=Lax".encode("latin-1")))
+                        message = {**message, "headers": hdrs}
+                    await send(message)
+                await self.app(scope, receive, send_with_cookie)
+            else:
+                await self.app(scope, receive, send)
         elif scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
         else:

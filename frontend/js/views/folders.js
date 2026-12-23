@@ -29,6 +29,7 @@ export async function mount(root, ctx) {
   loadCss();
   let alive = true;
   let preview = null;
+  let linkMode = 'hardlink';
   let tree = null;
   let suggest = null;
   let selectedFolder = null;
@@ -63,13 +64,16 @@ export async function mount(root, ctx) {
   }
 
   async function loadAll() {
-    const [p, tr, sg] = await Promise.allSettled([
+    const [p, tr, sg, st] = await Promise.allSettled([
       api.get('/apply/preview', undefined, ctx.signal),
       api.get('/plan/folders/tree', undefined, ctx.signal),
       api.get('/apply/suggest', undefined, ctx.signal),
+      api.get('/settings', undefined, ctx.signal),
     ]);
     if (!alive) return;
     if (p.status === 'fulfilled') preview = p.value;
+    if (st.status === 'fulfilled' && st.value?.link_mode) linkMode = st.value.link_mode;
+    else if (preview?.link_mode) linkMode = preview.link_mode;
     if (tr.status === 'fulfilled') tree = tr.value;
     if (sg.status === 'fulfilled') suggest = sg.value;
     if (!selectedFolder && tree?.length) {
@@ -98,14 +102,18 @@ export async function mount(root, ctx) {
     }
   }
 
-  async function setLinkMode(linkMode) {
-    if (busy || preview?.link_mode === linkMode) return;
+  async function setLinkMode(nextMode) {
+    if (busy || linkMode === nextMode) return;
     busy = true;
+    const prev = linkMode;
+    linkMode = nextMode;
     render();
     try {
-      await api.put('/settings', { link_mode: linkMode });
+      await api.put('/settings', { link_mode: nextMode });
+      showSnackbar(nextMode === 'copy' ? 'Modalità impostata su Copia fisica.' : 'Modalità impostata su Collegamenti (0 byte extra).');
       await loadAll();
     } catch (e) {
+      linkMode = prev;
       showSnackbar(e.message || 'Impossibile aggiornare la modalità.', { error: true });
     } finally {
       busy = false;
@@ -242,36 +250,33 @@ export async function mount(root, ctx) {
     });
 
     const showSuggest = suggest?.path && suggest.path !== preview?.output_dir;
-    const isCopy = preview?.link_mode === 'copy';
+    const isCopy = linkMode === 'copy';
 
     const configBar = h('section', { class: 'folders-config' },
-      h('div', { class: 'folders-field-group' },
-        h('span', { class: 'folders-field-label' }, 'Cartella di destinazione'),
-        h('div', { class: 'folders-dest-row' },
-          destInput,
-          h('md-filled-tonal-button', { disabled: busy, onclick: () => setDestination(destInput.value) },
-            icon('save', { slot: 'icon' }), 'Salva destinazione'),
-          showSuggest
-            ? h('md-text-button', {
-              disabled: busy,
-              onclick: () => { destInput.value = suggest.path; setDestination(suggest.path); },
-            }, icon('auto_fix_high', { slot: 'icon' }), 'Suggerisci stesso disco')
-            : null)),
-      h('div', { class: 'folders-field-group' },
-        h('span', { class: 'folders-field-label' }, 'Modalità'),
-        h('div', { class: 'folders-mode-seg', role: 'group', 'aria-label': 'Modalità' },
-          h('button', {
-            type: 'button',
-            class: `folders-mode-btn${!isCopy ? ' is-active' : ''}`,
+      h('div', { class: 'folders-dest-row' },
+        destInput,
+        h('md-filled-tonal-button', { disabled: busy, onclick: () => setDestination(destInput.value) },
+          icon('save', { slot: 'icon' }), 'Salva'),
+        showSuggest
+          ? h('md-outlined-button', {
             disabled: busy,
-            onclick: () => setLinkMode('hardlink'),
-          }, icon('link'), h('span', {}, 'Collegamenti (0 byte extra)')),
-          h('button', {
-            type: 'button',
-            class: `folders-mode-btn${isCopy ? ' is-active' : ''}`,
-            disabled: busy,
-            onclick: () => setLinkMode('copy'),
-          }, icon('file_copy'), h('span', {}, 'Copia fisica')))),
+            title: 'Suggerisci una cartella sullo stesso disco per usare i collegamenti a 0 byte extra',
+            onclick: () => { destInput.value = suggest.path; setDestination(suggest.path); },
+          }, icon('auto_fix_high', { slot: 'icon' }), 'Stesso disco')
+          : null),
+      h('div', { class: 'folders-mode-seg', role: 'group', 'aria-label': 'Modalità' },
+        h('button', {
+          type: 'button',
+          class: `folders-mode-btn${!isCopy ? ' is-active' : ''}`,
+          disabled: busy,
+          onclick: () => setLinkMode('hardlink'),
+        }, icon('link'), h('span', {}, 'Collegamenti (0 byte)')),
+        h('button', {
+          type: 'button',
+          class: `folders-mode-btn${isCopy ? ' is-active' : ''}`,
+          disabled: busy,
+          onclick: () => setLinkMode('copy'),
+        }, icon('file_copy'), h('span', {}, 'Copia fisica'))),
       (preview && !preview.ok) || (preview?.warnings?.length)
         ? h('div', { class: 'folders-warnings' },
           preview && !preview.ok

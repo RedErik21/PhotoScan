@@ -4,6 +4,18 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.37
+
+Major feature and mobile experience update.
+
+- **Smartphone Wi-Fi access with QR code & PIN:** enable on-demand local Wi-Fi sharing right from the new unified quick-tools pill (`[QR] [?] [Language]`) in the header. Scans an offline-generated QR code on your home Wi-Fi with a temporary 6-digit PIN — 100% local and shuts down automatically when PhotoScan closes.
+- **Optimized Mobile UI:** updated compact topbar with the new PhotoScan icon, single-row layout without duplicate search or QR buttons on phones, translucent bottom navigation with *People* quick access on mobile clients, and tighter Home/Gallery spacing.
+- **Floating In-App Video PiP & Slideshow:** detach videos into a draggable in-app mini-player (keeping playback active while browsing other pages, showing the PhotoScan title instead of a localhost URL) and enjoy full-screen photo slideshows (`Space` to pause/resume).
+- **Side-by-Side Compare, Privacy ZIP Export & Date Fix:** select 2 photos in Gallery to compare them side by side with synchronized zoom, export selected files as a ZIP archive (with optional EXIF/GPS stripping for privacy), and fix wrong EXIF timestamps in batch or from the viewer.
+- **Photo Notes & Tags + Smarter Search:** add custom notes and tags to any photo or video, instantly searchable alongside AI visual search, plus new *Favorites*, *With GPS*, and *Orientation* search filter pills.
+- **Blurry & Dark Photo Detector:** new card in *Free up space* that scans cached thumbnails locally to surface out-of-focus or underexposed shots for quick cleanup.
+- **Organize polish:** fixed the *Physical copy* mode toggle when no destination folder is saved yet, and aligned the Organize configuration bar onto a clean single row.
+
 ## 0.1.36
 
 Stability, reliability, and UI polish release following a full codebase audit.

@@ -110,6 +110,11 @@ CREATE TABLE IF NOT EXISTS broken(
   file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
   reason TEXT NOT NULL, checked TEXT
 );
+-- note e tag personali dell'utente (ricercabili nella ricerca ibrida)
+CREATE TABLE IF NOT EXISTS file_notes(
+  file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+  note TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT ''
+);
 """
 
 

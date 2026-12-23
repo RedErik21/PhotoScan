@@ -80,7 +80,9 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
   let lastTap = { t: 0, x: 0, y: 0 };
   let singleTapTimer = 0;
   let videoRate = 1;
-  const data = { details: new Map(), albums: new Map() };
+  let slideTimer = 0;
+  let slideSeconds = 4;
+  const data = { details: new Map(), albums: new Map(), notes: new Map() };
   const opener = document.activeElement;
   const prevBodyOverflow = document.body.style.overflow;
   const view = { scale: 1, tx: 0, ty: 0, sx: 0, rot: 0, ar: 1, nw: 0 }; // zoom, pan, swipe, rotazione, aspetto
@@ -127,10 +129,11 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
     h('md-divider', { role: 'separator' }),
     itemDelete);
   btnMenu.addEventListener('click', () => { menu.open = !menu.open; });
+  const btnSlide = iconBtn('slideshow', 'Presentazione (Slideshow)', () => toggleSlideshow());
   const btnFs = iconBtn('fullscreen', 'Schermo intero', () => toggleFullscreen());
   const topbar = h('header', { class: 'viewer-topbar' },
     btnClose, titleBox,
-    h('div', { class: 'viewer-topbar__actions' }, btnFav, btnAlbum, btnFs, btnInfo, btnMenu, menu));
+    h('div', { class: 'viewer-topbar__actions' }, btnFav, btnAlbum, btnSlide, btnFs, btnInfo, btnMenu, menu));
 
   const btnPrev = h('md-icon-button', { class: 'viewer-nav viewer-nav--prev', 'aria-label': 'Foto precedente', title: 'Precedente (←)', onclick: () => step(-1) }, icon('chevron_left'));
   const btnNext = h('md-icon-button', { class: 'viewer-nav viewer-nav--next', 'aria-label': 'Foto successiva', title: 'Successiva (→)', onclick: () => step(1) }, icon('chevron_right'));
@@ -153,11 +156,14 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
     title: 'Velocità di riproduzione',
     onclick: () => cycleVideoRate(),
   }, '1×');
+  const btnPip = iconBtn('picture_in_picture_alt', 'Picture-in-Picture (PiP)', () => togglePip());
   const videoBar = h('div', { class: 'viewer-zoom viewer-video-bar', role: 'toolbar', 'aria-label': 'Controlli video', hidden: true },
     iconBtn('replay_10', 'Indietro 10 secondi (J)', () => seekVideo(-10)),
     iconBtn('forward_10', 'Avanti 10 secondi (L)', () => seekVideo(10)),
     h('span', { class: 'viewer-zoom__sep', 'aria-hidden': 'true' }),
-    rateBtn);
+    rateBtn,
+    h('span', { class: 'viewer-zoom__sep', 'aria-hidden': 'true' }),
+    btnPip);
 
   const loader = h('md-circular-progress', { class: 'viewer-loader', indeterminate: true, hidden: true, 'aria-label': 'Caricamento altre foto' });
   const stage = h('div', { class: 'viewer-stage' });
@@ -635,6 +641,140 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
     }
   }
 
+  function stopSlideshow() {
+    if (slideTimer) {
+      clearInterval(slideTimer);
+      slideTimer = 0;
+    }
+    const ic = btnSlide.querySelector('.material-symbols-outlined');
+    if (ic) ic.textContent = 'slideshow';
+    btnSlide.title = 'Avvia presentazione (Slideshow)';
+  }
+
+  function toggleSlideshow() {
+    if (slideTimer) {
+      stopSlideshow();
+      showSnackbar('Presentazione in pausa');
+      return;
+    }
+    const ic = btnSlide.querySelector('.material-symbols-outlined');
+    if (ic) ic.textContent = 'pause_circle';
+    btnSlide.title = `Ferma presentazione (${slideSeconds}s)`;
+    showSnackbar(`Presentazione avviata (ogni ${slideSeconds}s)`);
+    slideTimer = setInterval(() => {
+      if (closed) { stopSlideshow(); return; }
+      if (idx < list.length - 1 || hasMore) step(1);
+      else go(0, 1);
+    }, slideSeconds * 1000);
+  }
+
+  async function togglePip() {
+    const f = cur();
+    if (!video || !f || f.kind !== 'video') return;
+    // Rimuovi eventuale mini-player precedente
+    document.getElementById('fs-floating-pip')?.remove();
+    const tNow = video.currentTime || 0;
+    const rateNow = video.playbackRate || 1;
+    const wasPlaying = !video.paused;
+
+    const pipVideo = h('video', {
+      src: video.currentSrc || `/api/files/${f.id}/media`,
+      controls: true,
+      playsInline: true,
+      style: { width: '100%', maxHeight: '280px', display: 'block', background: '#000' },
+    });
+    pipVideo.addEventListener('loadedmetadata', () => {
+      try {
+        pipVideo.currentTime = tNow;
+        pipVideo.playbackRate = rateNow;
+      } catch { /* ignora */ }
+      if (wasPlaying) pipVideo.play().catch(() => {});
+    }, { once: true });
+
+    let drag = null;
+    const pipHeader = h('div', {
+      style: {
+        display: 'flex', alignItems: 'center', gap: '8px',
+        padding: '8px 10px', cursor: 'grab', userSelect: 'none',
+        background: 'var(--md-sys-color-surface-container-high, #1e1e26)',
+        borderBottom: '1px solid var(--md-sys-color-outline-variant, rgba(255,255,255,0.12))',
+      },
+    },
+    h('img', { src: 'favicon.svg', alt: '', width: 18, height: 18, style: { flex: 'none' } }),
+    h('strong', { style: { fontSize: '0.8125rem', whiteSpace: 'nowrap' } }, 'PhotoScan'),
+    h('span', {
+      class: 'muted',
+      title: f.name,
+      style: { fontSize: '0.75rem', flex: '1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+    }, f.name),
+    h('md-icon-button', {
+      title: 'Chiudi mini-player',
+      'aria-label': 'Chiudi mini-player',
+      style: { '--md-icon-button-state-layer-height': '28px', '--md-icon-button-state-layer-width': '28px' },
+      onclick: (e) => {
+        e.stopPropagation();
+        pipVideo.pause();
+        pipVideo.removeAttribute('src');
+        pipVideo.load();
+        pipBox.remove();
+      },
+    }, icon('close')));
+
+    const pipBox = h('div', {
+      id: 'fs-floating-pip',
+      style: {
+        position: 'fixed', right: '20px', bottom: '20px', zIndex: '9998',
+        width: '360px', maxWidth: 'calc(100vw - 32px)',
+        borderRadius: '14px', overflow: 'hidden',
+        background: '#000', color: 'var(--md-sys-color-on-surface, #fff)',
+        border: '1px solid var(--md-sys-color-outline-variant, rgba(255,255,255,0.16))',
+        boxShadow: '0 14px 36px rgba(0,0,0,0.45)',
+      },
+    }, pipHeader, pipVideo);
+
+    pipHeader.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('md-icon-button')) return;
+      const r = pipBox.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+      pipBox.style.right = 'auto';
+      pipBox.style.bottom = 'auto';
+      pipBox.style.left = `${r.left}px`;
+      pipBox.style.top = `${r.top}px`;
+      pipHeader.setPointerCapture(e.pointerId);
+    });
+    pipHeader.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const x = Math.max(8, Math.min(window.innerWidth - pipBox.offsetWidth - 8, e.clientX - drag.dx));
+      const y = Math.max(8, Math.min(window.innerHeight - pipBox.offsetHeight - 8, e.clientY - drag.dy));
+      pipBox.style.left = `${x}px`;
+      pipBox.style.top = `${y}px`;
+    });
+    pipHeader.addEventListener('pointerup', () => { drag = null; });
+
+    document.body.append(pipBox);
+    close();
+    if (wasPlaying) pipVideo.play().catch(() => {});
+  }
+
+  async function fixCurrentDate() {
+    const f = cur();
+    if (!f) return;
+    const curVal = (f.date_taken || '').replace('T', ' ').slice(0, 16);
+    const val = window.prompt('Nuova data nel catalogo (AAAA-MM-GG oppure AAAA-MM-GG HH:MM):', curVal);
+    if (!val || !val.trim()) return;
+    try {
+      await api.post('/files/fix-date', { file_ids: [f.id], date_taken: val.trim() });
+      f.date_taken = val.trim();
+      f.data_incerta = 0;
+      data.details.delete(f.id);
+      loadInfoData(f);
+      updateChrome();
+      showSnackbar('Data aggiornata nel catalogo.');
+    } catch (e) {
+      showSnackbar(errMsg(e), { error: true });
+    }
+  }
+
   function findSimilar() {
     const f = cur();
     if (!f) return;
@@ -674,6 +814,11 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
       api.get(`/files/${f.id}/albums`)
         .then((a) => { data.albums.set(f.id, a || []); refresh(); })
         .catch((e) => { data.albums.set(f.id, null); showSnackbar(errMsg(e), { error: true }); refresh(); });
+    }
+    if (!data.notes.has(f.id)) {
+      api.get(`/files/${f.id}/notes`)
+        .then((n) => { data.notes.set(f.id, n || { note: '', tags: '' }); refresh(); })
+        .catch(() => { data.notes.set(f.id, { note: '', tags: '' }); refresh(); });
     }
   }
 
@@ -726,6 +871,35 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
       icon('image_search', { slot: 'icon' }), 'Trova simili');
     const btnClean = h('md-text-button', { onclick: () => exportClean(), style: { display: f.kind === 'image' ? '' : 'none' } },
       icon('shield', { slot: 'icon' }), 'Scarica senza metadati');
+    const btnFixDate = h('md-text-button', { onclick: () => fixCurrentDate() },
+      icon('edit_calendar', { slot: 'icon' }), 'Correggi data');
+
+    const noteObj = data.notes.get(f.id) || { note: '', tags: '' };
+    const tagsInput = h('input', {
+      type: 'text',
+      value: noteObj.tags || '',
+      placeholder: 'Tag separati da virgola (es. mare, famiglia)',
+      style: { width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--md-sys-color-outline-variant)', background: 'transparent', color: 'inherit', boxSizing: 'border-box' },
+    });
+    const noteInput = h('textarea', {
+      rows: 2,
+      placeholder: 'Aggiungi una nota personale ricercabile…',
+      style: { width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--md-sys-color-outline-variant)', background: 'transparent', color: 'inherit', resize: 'vertical', boxSizing: 'border-box', fontFamily: 'inherit' },
+    }, noteObj.note || '');
+    const saveNoteBtn = h('md-filled-tonal-button', {
+      onclick: async () => {
+        saveNoteBtn.disabled = true;
+        try {
+          const saved = await api.put(`/files/${f.id}/notes`, { note: noteInput.value, tags: tagsInput.value });
+          data.notes.set(f.id, saved);
+          showSnackbar('Note e tag salvati (ricercabili subito in Cerca).');
+        } catch (e) {
+          showSnackbar(errMsg(e), { error: true });
+        } finally {
+          saveNoteBtn.disabled = false;
+        }
+      },
+    }, icon('save', { slot: 'icon' }), 'Salva note');
 
     info.replaceChildren(
       h('div', { class: 'viewer-info__header' },
@@ -734,13 +908,17 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
       h('p', { class: 'viewer-info__name' }, f.name),
       h('dl', { class: 'viewer-info__list' }, ...lists),
       h('section', { class: 'viewer-info__section' },
+        h('h3', { class: 'viewer-info__label' }, 'Note e Tag'),
+        h('div', { style: { display: 'grid', gap: '8px' } }, tagsInput, noteInput, h('div', {}, saveNoteBtn))),
+      h('section', { class: 'viewer-info__section' },
         h('h3', { class: 'viewer-info__label' }, 'Percorso'),
         h('code', { class: 'viewer-info__path' }, f.path || '—'),
         h('div', { class: 'viewer-info__actions' },
           h('md-text-button', { onclick: () => copyPath() }, icon('content_copy', { slot: 'icon' }), 'Copia percorso'),
           btnOpen,
           btnSimilar,
-          btnClean)),
+          btnClean,
+          btnFixDate)),
       h('section', { class: 'viewer-info__section' },
         h('h3', { class: 'viewer-info__label' }, 'Album'),
         albumsEl));
@@ -787,7 +965,8 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
       case '0': resetZoom(); break;
       case 'r': case 'R': rotateBy(90); break;
       case ' ': case 'k': case 'K':
-        if (video) { if (video.paused) video.play().catch(() => {}); else video.pause(); } else return;
+        if (video) { if (video.paused) video.play().catch(() => {}); else video.pause(); }
+        else { toggleSlideshow(); }
         break;
       case 'j': case 'J': if (video) seekVideo(-10); else return; break;
       case 'l': case 'L': if (video) seekVideo(10); else return; break;
@@ -810,6 +989,7 @@ export function openViewer({ items = [], index = 0, loadMore = null, onClose = n
   function close() {
     if (closed) return;
     closed = true;
+    stopSlideshow();
     clearTimeout(singleTapTimer);
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('focusin', onFocusIn, true);

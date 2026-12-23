@@ -186,6 +186,7 @@ def apply_preview(conn: sqlite3.Connection = Depends(deps.get_db)):
             _cache.clear()
             _cache[key] = (time.monotonic(), data)
     out = dict(data)
+    out.setdefault("link_mode", cfg.link_mode)
     out["warnings"] = list(data.get("warnings", []))
     out["fingerprint"] = key[0]  # il client la rimanda in POST /apply/run: se il piano cambia nel frattempo, si rifiuta
     if out.get("ok") and jobs.running_job(JOB_NAME):

@@ -585,3 +585,71 @@ async def export_clean(fid: int):
         "Content-Disposition": disp,
         "Cache-Control": "no-store",
     })
+
+
+def _build_export_zip(file_ids: list[int], clean: bool) -> bytes:
+    import zipfile
+
+    conn = deps.open_db()
+    try:
+        marks = ",".join("?" * len(file_ids))
+        rows = conn.execute(f"SELECT id, path, name, kind FROM files WHERE id IN ({marks})", file_ids).fetchall()
+    finally:
+        conn.close()
+    buf = io.BytesIO()
+    used: set[str] = set()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=4) as zf:
+        for r in rows:
+            p = Path(r["path"])
+            if not p.is_file():
+                continue
+            base = r["name"] or p.name
+            out_name = base
+            if clean and r["kind"] == "image":
+                try:
+                    data, _, _ = _build_clean_image_bytes(p, base)
+                    ext = Path(base).suffix.lower()
+                    out_ext = ext if ext in (".png", ".webp") else ".jpg"
+                    out_name = f"{Path(base).stem}{out_ext}"
+                    n = 1
+                    cand = out_name
+                    while cand.lower() in used:
+                        n += 1
+                        cand = f"{Path(out_name).stem}_{n}{Path(out_name).suffix}"
+                    used.add(cand.lower())
+                    zf.writestr(cand, data)
+                    continue
+                except Exception:
+                    pass
+            n = 1
+            cand = out_name
+            while cand.lower() in used:
+                n += 1
+                cand = f"{Path(out_name).stem}_{n}{Path(out_name).suffix}"
+            used.add(cand.lower())
+            try:
+                zf.write(p, arcname=cand)
+            except OSError:
+                continue
+    return buf.getvalue()
+
+
+@router.post("/files/export-zip")
+async def export_zip(body: dict):
+    """Esporta un elenco di file in un unico archivio ZIP (opzione clean=True rimuove EXIF/GPS)."""
+    from urllib.parse import quote
+
+    raw_ids = body.get("file_ids")
+    if not isinstance(raw_ids, list) or not raw_ids:
+        raise HTTPException(400, "Seleziona almeno un file da esportare.")
+    ids = [int(x) for x in raw_ids[:200]]
+    clean = bool(body.get("clean", False))
+    raw_name = str(body.get("name") or "PhotoScan_export").strip() or "PhotoScan_export"
+    safe = "".join(c if c.isalnum() or c in ("-", "_", " ") else "_" for c in raw_name)[:60].strip() or "PhotoScan_export"
+    zip_name = f"{safe}{'_privacy' if clean else ''}.zip"
+    data = await _run(_build_export_zip, ids, clean)
+    disp = f'attachment; filename="{zip_name}"; filename*=UTF-8\'\'{quote(zip_name)}'
+    return Response(data, media_type="application/zip", headers={
+        "Content-Disposition": disp,
+        "Cache-Control": "no-store",
+    })

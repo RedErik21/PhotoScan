@@ -291,7 +291,10 @@
   box-shadow: 0 6px 18px -12px color-mix(in srgb, var(--md-sys-color-shadow) 35%, transparent);
 }
 .topbar-heading { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; flex: 0 1 auto; }
-.topbar-logo { display: none; width: 28px; height: 28px; border-radius: 8px; flex: none; }
+.topbar-logo {
+  display: none; width: 30px; height: 30px; border-radius: 9px; flex: none;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent);
+}
 .app-shell[data-size="compact"] .topbar-logo { display: block; }
 .topbar-titles { display: flex; flex-direction: column; min-width: 0; }
 .topbar-eyebrow {
@@ -342,41 +345,87 @@
   display: none;
 }
 
-.shell-floating-help {
-  display: none;
-  position: fixed;
-  top: 18px;
-  right: 24px;
-  z-index: var(--z-raised);
-  width: 40px;
-  height: 40px;
+/* Pillola uniforme strumenti rapidi (Wi-Fi/QR, Guida ?, Lingua) identica su tutte le pagine */
+.shell-tools-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
   border-radius: var(--shape-full);
   border: 1px solid var(--md-sys-color-outline-variant);
   background: color-mix(in srgb, var(--md-sys-color-surface-container-high) 94%, transparent);
   backdrop-filter: blur(8px);
-  box-shadow: var(--elev-1);
-  --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant);
-  --md-icon-button-icon-size: 22px;
 }
-.app-shell:not([data-size="compact"])[data-view-title]:not([data-route="home"]):not([data-route="gallery"]):not([data-route="albums"]):not([data-route="places"]) .shell-floating-help {
+
+.shell-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--motion-standard),
+              color var(--dur-short) var(--motion-standard);
+}
+
+.shell-tool-btn:hover {
+  background: var(--md-sys-color-surface-container-highest, rgba(128, 128, 128, 0.12));
+  color: var(--md-sys-color-on-surface);
+}
+
+.shell-tool-btn.is-active {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.shell-tool-btn md-icon {
+  --md-icon-size: 20px;
+}
+
+.shell-tool-btn .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.shell-floating-tools {
+  display: none;
+  position: fixed;
+  top: 16px;
+  right: 24px;
+  z-index: var(--z-raised);
+  box-shadow: var(--elev-1);
+}
+
+.app-shell:not([data-size="compact"])[data-view-title]:not([data-route="home"]):not([data-route="gallery"]):not([data-route="albums"]):not([data-route="places"]) .shell-floating-tools {
   display: inline-flex;
 }
+
+/* Su client remoto (smartphone via Wi-Fi LAN) nascondi il bottone QR/Wi-Fi: sei già connesso dal telefono */
+.app-shell[data-client="remote"] .shell-lan-btn { display: none; }
 
 .topbar-actions { display: flex; align-items: center; gap: var(--sp-1); margin-left: auto; flex: none; }
 .app-topbar md-icon-button { --md-icon-button-icon-color: var(--md-sys-color-on-surface-variant); }
 .app-shell:not([data-size="compact"]) .menu-compact-only { display: none; }
 .app-shell:not([data-size="compact"]) #shell-more-btn { display: none; }
 
-/* Compatto: titolo + azioni sulla prima riga, ricerca sotto */
-.app-shell[data-size="compact"] .app-topbar { flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-3) var(--sp-4); }
-.app-shell[data-size="compact"] .topbar-heading { flex: 1 1 auto; }
-.app-shell[data-size="compact"] .topbar-search { order: 3; flex: 1 1 100%; max-width: none; }
-.app-shell[data-size="compact"] .topbar-search-kbd { display: none; }
+/* Compatto (mobile <600px): barra singola pulita, niente ricerca duplicata (c'è il tab Cerca in basso), strumenti rapidi nel menu ⋮ */
+.app-shell[data-size="compact"] .app-topbar {
+  flex-wrap: nowrap;
+  gap: var(--sp-2);
+  min-height: 54px;
+  padding: calc(var(--sp-2) + env(safe-area-inset-top)) var(--sp-2) var(--sp-2) var(--sp-4);
+}
+.app-shell[data-size="compact"] .topbar-heading { flex: 1 1 auto; min-width: 0; gap: var(--sp-2); }
+.app-shell[data-size="compact"] .topbar-search { display: none; }
+.app-shell[data-size="compact"] .shell-tools-pill { display: none; }
 /* Compatto con h1 nella view: resta solo l'occhiello (sezione), il titolo lo mostra la pagina. */
 .app-shell[data-size="compact"][data-view-title] .topbar-title { display: none; }
 .app-shell[data-size="compact"][data-view-title] .topbar-eyebrow { font-size: 0.75rem; }
 .app-shell[data-size="compact"][data-view-title] .topbar-eyebrow:empty + .topbar-title { display: block; }
-.app-shell[data-size="compact"][data-route="search"] .topbar-search { display: none; }
 
 /* Chip di stato indicizzazione */
 .status-chip {
@@ -462,9 +511,11 @@
 .app-bottombar {
   grid-area: bottom;
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-  min-height: 68px;
-  padding: var(--sp-1) var(--sp-2) calc(var(--sp-1) + env(safe-area-inset-bottom));
-  background: var(--fs-sidebar);
+  min-height: 64px;
+  padding: var(--sp-1) var(--sp-1) calc(var(--sp-1) + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--fs-sidebar) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--md-sys-color-outline-variant);
 }
 .app-bottombar .nav-link {
