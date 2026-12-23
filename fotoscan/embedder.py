@@ -250,7 +250,7 @@ class Embedder:
         batch = max(1, min(batch or self.cfg.batch_size, self._batch_cap or 10**9))
         outs = []
         i = 0
-        if self._ort_vision is not None:
+        if getattr(self, "_ort_vision", None) is not None:
             in_name = self._ort_vision.get_inputs()[0].name
             while i < len(arrays):
                 x_np = np.stack(arrays[i:i + batch]).astype(np.float32, copy=False)
@@ -289,7 +289,7 @@ class Embedder:
 
     def encode_texts(self, texts: list[str]) -> np.ndarray:
         texts = [t.lower() for t in texts]
-        if self._ort_text is not None:
+        if getattr(self, "_ort_text", None) is not None:
             tok = self.tokenizer(texts, padding="max_length", truncation=True, max_length=self.max_len, return_tensors="np")
             feed = {inp.name: tok[inp.name].astype(np.int64, copy=False)
                     for inp in self._ort_text.get_inputs() if inp.name in tok}

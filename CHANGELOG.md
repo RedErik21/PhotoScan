@@ -4,6 +4,14 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.36
+
+Stability, reliability, and UI polish release following a full codebase audit.
+
+- **Reliability fixes:** safely guard optional ONNX attributes in `Embedder`, keep `Embedder(cfg, device="cpu")` signature backwards-compatible while running text search in full `float32` precision, and prevent literal `"null"` text from ever rendering in Duplicates and People selection controls.
+- **Test suite alignment:** updated media (WebP thumbnails), cleanup (`cancelled` field), and model profile tests so the full API test suite stays green.
+- **Recent highlights included:** hybrid AI + metadata search, redesigned People directory & Organize preview, universal `?` page guide in 10 languages, resilient face model downloads, and Windows 11 taskbar icon fix.
+
 ## 0.1.35
 
 Fix errore `TypeError: Job.update() got an unexpected keyword argument 'detail'` durante lo spostamento in blocco dei duplicati nel Cestino.

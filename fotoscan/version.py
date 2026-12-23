@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 
-__version__ = "0.1.35"
+__version__ = "0.1.36"
 
 # "proprietario/repository" su GitHub. Vuoto = aggiornamenti disattivati (nessun controllo, nessuna connessione).
 # FOTOSCAN_UPDATE_REPO lo sostituisce (test, fork).

@@ -101,7 +101,7 @@ def test_cleanup_trash_requires_confirm_and_removes_from_db():
         with mock.patch.object(routes_cleanup, "_send_to_recycle_bin") as m_bin:
             res = c.post("/api/cleanup/trash", json={"file_ids": [1], "confirm": True})
             assert res.status_code == 200
-            assert res.json() == {"trashed": 1, "freed_bytes": 6, "errors": [], "missing": 0}
+            assert res.json() == {"trashed": 1, "freed_bytes": 6, "errors": [], "missing": 0, "cancelled": False}
             m_bin.assert_called_once_with(str(f))
         assert conn.execute("SELECT COUNT(*) FROM files").fetchone()[0] == 0
 
@@ -165,7 +165,7 @@ def test_trash_missing_path_is_not_counted_as_trashed():
                      (str(tmp / "gone.jpg"),))
         conn.commit()
         res = c.post("/api/cleanup/trash", json={"file_ids": [1], "confirm": True}).json()  # percorso inesistente
-        assert res == {"trashed": 0, "freed_bytes": 0, "errors": [], "missing": 1}, res
+        assert res == {"trashed": 0, "freed_bytes": 0, "errors": [], "missing": 1, "cancelled": False}, res
         assert conn.execute("SELECT COUNT(*) FROM files").fetchone()[0] == 0
 
 

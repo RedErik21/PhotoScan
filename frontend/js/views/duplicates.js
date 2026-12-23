@@ -442,7 +442,7 @@ export async function mount(root, { query = {}, signal } = {}) {
             `${plural(fullGroups, 'gruppo selezionato per intero', 'gruppi selezionati per intero')}`)
           : null,
       ].filter(Boolean));
-      actionButtons.replaceChildren(
+      actionButtons.replaceChildren(...[
         h('md-text-button', { disabled: state.bulkBusy, onclick: () => clearSelection() }, 'Deseleziona'),
         canSetMaster
           ? h('md-outlined-button', {
@@ -462,7 +462,8 @@ export async function mount(root, { query = {}, signal } = {}) {
           class: 'dup-btn-danger',
           disabled: state.bulkBusy,
           onclick: () => trashSelected(),
-        }, icon('delete', { slot: 'icon' }), `Cestino (${formatBytes(bytes)})`));
+        }, icon('delete', { slot: 'icon' }), `Cestino (${formatBytes(bytes)})`),
+      ].filter(Boolean));
       return;
     }
 

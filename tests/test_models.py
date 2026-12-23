@@ -96,9 +96,9 @@ def test_profiles_presets_and_overrides():
 def test_api_override_reset_and_search_thresholds():
     with server() as base:
         code, d = _request(base, "GET", "/api/models")
-        assert code == 200 and d["current"] == SO and d["reference_model"] == BASE
+        assert code == 200 and d["current"] == BASE and d["reference_model"] == BASE
         so = next(m for m in d["models"] if m["id"] == SO)
-        assert so["current"] and so["effective"]["source"] == "preset" and abs(so["effective"]["temperature"] - 3.4) < 1e-9
+        assert not so["current"] and so["effective"]["source"] == "preset" and abs(so["effective"]["temperature"] - 3.4) < 1e-9
         # fuori limiti / ordine sbagliato
         assert _request(base, "PUT", "/api/models/profile", {"id": SO, "temp_factor": 9})[0] == 400
         assert _request(base, "PUT", "/api/models/profile", {"id": SO, "search_thr": {"level_good": 0.2, "level_ok": 0.15}})[0] == 400
@@ -106,15 +106,15 @@ def test_api_override_reset_and_search_thresholds():
         # sostituzione parziale: le altre soglie restano quelle del preset
         code, _ = _request(base, "PUT", "/api/models/profile", {"id": SO, "search_thr": {"min_gap": 0.1}})
         assert code == 200
-        thr = routes_search.search_thresholds()
+        thr = routes_search.search_thresholds(SO)
         assert thr["min_gap"] == 0.1 and thr["min_match"] == 0.100
-        assert abs(get_cfg().context_temperature() - 3.4) < 1e-9          # temperatura invariata
+        assert abs(model_profile(SO, get_cfg())["temp_factor"] * get_cfg().score_temperature - 3.4) < 1e-9  # temperatura invariata
         code, d = _request(base, "GET", "/api/models")
         so = next(m for m in d["models"] if m["id"] == SO)
         assert so["effective"]["source"] == "manuale" and so["override"]["search_thr"]["min_gap"] == 0.1
         # ripristino
         assert _request(base, "DELETE", "/api/models/profile?id=" + urllib.parse.quote(SO))[0] == 200
-        assert routes_search.search_thresholds()["min_gap"] == 0.090
+        assert routes_search.search_thresholds(SO)["min_gap"] == 0.090
         assert SO not in get_cfg().model_overrides
 
 
@@ -131,7 +131,7 @@ def test_api_custom_models():
             assert any(m["id"] == "openai/clip-vit-base-patch32" for m in st["available_models"])
             # calibrazione manuale anche per i modelli personalizzati, poi rimozione (toglie anche la calibrazione)
             assert _request(base, "PUT", "/api/models/profile", {"id": "openai/clip-vit-base-patch32", "temp_factor": 1.3})[0] == 200
-            assert _request(base, "DELETE", "/api/models/custom?id=" + urllib.parse.quote(SO))[0] == 409   # in uso
+            assert _request(base, "DELETE", "/api/models/custom?id=" + urllib.parse.quote(BASE))[0] == 409   # in uso
             assert _request(base, "DELETE", "/api/models/custom?id=openai%2Fclip-vit-base-patch32")[0] == 200
             cfg = get_cfg()
             assert not cfg.custom_models and "openai/clip-vit-base-patch32" not in cfg.model_overrides

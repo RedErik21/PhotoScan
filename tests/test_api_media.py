@@ -123,7 +123,7 @@ def test_thumb_jpeg_square_and_headers():
     c = _client()
     r = c.get(f"/api/files/{IDS['jpeg']}/thumb", params={"size": 256})
     assert r.status_code == 200, r.text
-    assert r.headers["content-type"] == "image/jpeg"
+    assert r.headers["content-type"] == "image/webp"
     assert _img_size(r.content) == (256, 256)
     assert "immutable" in r.headers["cache-control"] and "max-age=31536000" in r.headers["cache-control"]
     etag = r.headers["etag"]
@@ -143,7 +143,7 @@ def test_thumb_heic():
         print("SKIP heic (pillow-heif non disponibile)")
         return
     r = _client().get(f"/api/files/{IDS['heic']}/thumb", params={"size": 128})
-    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
     assert _img_size(r.content) == (128, 128)
 
 
@@ -178,7 +178,7 @@ def test_video_thumb_and_frames():
         return
     c = _client()
     r = c.get(f"/api/files/{IDS['video']}/thumb", params={"size": 192})
-    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
     assert _img_size(r.content) == (192, 192)
     frames = c.get(f"/api/files/{IDS['video']}/frames").json()
     assert frames and all(u.startswith(f"/api/files/{IDS['video']}/frames/") for u in frames)
@@ -304,7 +304,7 @@ def test_corrupt_marks_illeggibile_then_recovers():
     assert _broken(fid) == "illeggibile"
     p.write_bytes(_jpeg_bytes(300, 200))  # file sostituito: nuova versione, ora si legge
     r = c.get(f"/api/files/{fid}/thumb?size=128")
-    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
     assert _broken(fid) is None, "miniatura riuscita: il segno 'illeggibile' va tolto"
 
 
@@ -315,7 +315,7 @@ def test_missing_marks_and_return_clears():
     c.get(f"/api/files/{fid}/thumb?size=128")
     assert _broken(fid) == "mancante"
     p.write_bytes(_jpeg_bytes(200, 200))
-    assert c.get(f"/api/files/{fid}/thumb?size=128").headers["content-type"] == "image/jpeg"
+    assert c.get(f"/api/files/{fid}/thumb?size=128").headers["content-type"] == "image/webp"
     assert _broken(fid) is None
 
 

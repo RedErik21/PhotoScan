@@ -756,7 +756,7 @@ export async function mount(root, { navigate, query = {}, signal } = {}) {
     const syncSelectedVisual = (wrap) => {
       const sel = Boolean(faceId && d.selectedFaceIds.has(faceId));
       wrap.classList.toggle('is-selected', sel);
-      if (checkEl) checkEl.replaceChildren(sel ? icon('check') : null);
+      if (checkEl) checkEl.replaceChildren(...(sel ? [icon('check')] : []));
     };
 
     let wrap;

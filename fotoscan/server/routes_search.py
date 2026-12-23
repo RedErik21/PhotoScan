@@ -103,7 +103,9 @@ def _load_worker(cfg) -> None:
     _lower_thread_priority()
     t0 = time.perf_counter()
     try:
-        emb = Embedder(cfg, device="cpu", quantize=False)  # CPU float32: massima precisione per le query testo, non contende la GPU
+        from dataclasses import replace as _dc_replace
+        search_cfg = _dc_replace(cfg, cpu_fast=False) if hasattr(cfg, "cpu_fast") else cfg
+        emb = Embedder(search_cfg, device="cpu")  # CPU float32: massima precisione per le query testo, non contende la GPU
         with _lock:
             _emb = emb
             _load_seconds = round(time.perf_counter() - t0, 1)
