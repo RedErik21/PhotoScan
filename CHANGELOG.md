@@ -4,6 +4,12 @@ Ogni versione ha una sezione `## <versione>`. Il workflow `.github/workflows/rel
 della versione taggata come testo della Release, e PhotoScan la mostra in Impostazioni > Aggiornamenti
 prima dell'installazione. Per una versione senza sezione la Release usa le note generate da GitHub.
 
+## 0.1.35
+
+Fix errore `TypeError: Job.update() got an unexpected keyword argument 'detail'` durante lo spostamento in blocco dei duplicati nel Cestino.
+
+- **Job in background (`fotoscan/server/jobs.py`):** aggiunti il campo `detail: str = ""` e il parametro `detail: str | None = None` in `Job.update(...)`, così lo spostamento in blocco dei duplicati nel Cestino funziona correttamente e mostra in diretta lo spazio liberato.
+
 ## 0.1.34
 
 Fix collegamento stato archivio nella barra laterale.

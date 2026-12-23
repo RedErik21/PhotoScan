@@ -19,13 +19,15 @@ class Job:
     done: int = 0
     total: int = 0
     message: str = ""
+    detail: str = ""
     result: Any = None
     error: str | None = None
     started: float = field(default_factory=time.time)
     finished: float | None = None
     cancel_requested: bool = False
 
-    def update(self, stage: str | None = None, done: int | None = None, total: int | None = None, message: str | None = None):
+    def update(self, stage: str | None = None, done: int | None = None, total: int | None = None,
+               message: str | None = None, detail: str | None = None):
         if stage is not None:
             self.stage = stage
         if done is not None:
@@ -34,6 +36,8 @@ class Job:
             self.total = total
         if message is not None:
             self.message = message
+        if detail is not None:
+            self.detail = detail
         bus.publish("job", self.public())
 
     def public(self) -> dict:
